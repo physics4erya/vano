@@ -1,0 +1,3188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ВАНО vs ОБЩИЙ ЗАЧЕТ — 2D Анимация</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0f19;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #sceneCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Custom Select Arrow */
+    select.custom-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: right 0.5rem center;
+      background-size: 0.9em;
+    }
+
+    header, footer {
+      position: fixed;
+      z-index: 2;
+      left: 0;
+      right: 0;
+      padding: 8px;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+    header { top: 0; }
+    footer { bottom: 0; }
+    .panel {
+      width: min(100%, 896px);
+      padding: 8px 12px;
+      color: #f8fafc;
+      background: rgba(2, 6, 23, .86);
+      backdrop-filter: blur(12px);
+      border: 1px solid #ffffff26;
+      border-radius: 16px;
+      box-shadow: 0 6px 24px #02061766;
+      pointer-events: auto;
+    }
+    .row, .status, .hud-actions { display: flex; align-items: center; gap: 8px; }
+    .row { justify-content: space-between; }
+    .status { min-width: 0; font-size: 13px; font-weight: 800; }
+    #hudStatusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #statusDot {
+      width: 10px;
+      height: 10px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--status-color, #22d3ee);
+      box-shadow: 0 0 12px var(--status-color, #22d3ee);
+      animation: pulse 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes pulse { to { opacity: .48; } }
+    button, select {
+      font: 700 12px Inter, sans-serif;
+      color: inherit;
+      border: 1px solid #ffffff35;
+      border-radius: 8px;
+      background: #0f172a;
+      cursor: pointer;
+    }
+    button:hover:enabled, select:hover { filter: brightness(1.3); }
+    button:disabled { opacity: .55; cursor: default; }
+    button:focus-visible, select:focus-visible {
+      outline: 2px solid #7dd3fc;
+      outline-offset: 3px;
+    }
+    .hud-actions button {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #ffffff19;
+      font-size: 15px;
+    }
+    .hud-actions svg { width: 16px; height: 16px; }
+    .hidden { display: none; }
+    .pace { display: flex; gap: 16px; font: bold 14px system-ui; font-variant-numeric: tabular-nums; }
+    #vanoSpeedLabel { color: #fde047; }
+    #carSpeedLabel { color: #67e8f9; }
+    .quiz { font: 700 14px system-ui, sans-serif; }
+    .quiz-title { display: flex; align-items: center; gap: 12px; }
+    #subject { color: #c4b5fd; }
+    #question { flex: 1; text-align: center; font-size: 19px; }
+    #feedback { color: #cbd5e1; font-size: 13px; }
+    .answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 7px; }
+    .answers button { position: relative; font: 700 17px system-ui; min-height: 41px; background: #222f4a; }
+    .answers button::before { content: attr(data-key); position: absolute; left: 10px; color: #a7b9d4; font-size: 12px; top: 50%; transform: translateY(-50%); }
+    .answers button:hover:enabled { border-color: #93c5fd; }
+    #feedback.right, .answers .right { color: #86efac; }
+    .answers .right { background: #065f46; border-color: #34d399; opacity: 1; }
+    #feedback.wrong, .answers .wrong { color: #fda4af; }
+    .answers .wrong { background: #631e32; opacity: 0.9; }
+    .chase-actions { margin-top: 8px; }
+    .abilities { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
+    .abilities button { flex: 1 1 auto; }
+    .abilities button { min-height: 28px; padding: 4px 8px; text-align: left; }
+    #throwNotesBtn { color: #fde68a; background: #513c1d; border-color: #fbbf2466; }
+    #coffeePortBtn { color: #fed7aa; background: #532c1d; border-color: #fb923c66; }
+    #roadChecksBtn { color: #fed7aa; border-color: #fdba7470; }
+    #roadChecksBtn[aria-pressed="true"] { background: #59351d; }
+    #roadChecksBtn[aria-pressed="false"] { color: #cbd5e1; }
+    #automaticBtn { color: #e9d5ff; background: #3b2458; border-color: #c084fc66; }
+    @media (max-width: 639px) and (max-height: 459px) {
+      #automaticBtn { font-size: 11px; }
+    }
+    .time-control { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    #timeSelect { padding: 4px 23px 4px 6px; }
+    #captureCard {
+      position: fixed;
+      z-index: 1;
+      top: max(66px, 11vh);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(calc(100% - 24px), 330px);
+      padding: 12px;
+      border: 2px solid #fda4af;
+      border-radius: 12px;
+      background: #fff4dc;
+      color: #40202c;
+      text-align: center;
+      box-shadow: 0 8px 26px #02061780;
+    }
+    #captureCard .stamp {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 3px double #b91c1c;
+      border-radius: 5px;
+      color: #b91c1c;
+      font-size: clamp(17px, 4vw, 26px);
+      font-weight: 900;
+      letter-spacing: .06em;
+      transform: rotate(-6deg);
+    }
+    #captureCard p { margin: 9px 0 8px; font-size: 13px; font-weight: 700; }
+    #restartBtn { padding: 5px 12px; color: #fff; background: #312e60; }
+    @media (max-width: 640px) {
+      .status { display: none; }
+      .pace { flex-direction: column; gap: 0; font-size: 12px; }
+      .quiz-title { display: grid; grid-template-columns: 1fr auto; gap: 2px; font-size: 12px; }
+      #question { grid-column: 1 / -1; grid-row: 2; font-size: 16px; }
+      .answers button { font-size: 14px; padding: 2px; }
+      .answers button::before { display: none; }
+      .panel { padding: 6px 8px; }
+      .chase-actions { flex-wrap: wrap; gap: 5px; }
+      .abilities { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+      .abilities button { padding: 3px 4px; font-size: 11px; text-align: center; }
+      .hud-actions { gap: 4px; }
+      #timeIcon { display: none; }
+    }
+    @media (max-height: 460px) {
+      #captureCard { top: 58px; padding: 6px; }
+      #captureCard p { margin: 4px 0; }
+    }
+    @media (min-width: 640px) and (max-height: 460px) {
+      #captureCard { width: min(calc(100% - 24px), 540px); }
+      #captureCard:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 12px; }
+      #captureCard .stamp { font-size: 17px; }
+    }
+    @media (max-height: 460px) {
+      footer, header { padding: 3px; }
+      .panel { padding: 4px 7px; }
+      .quiz { display: flex; gap: 8px; align-items: center; }
+      .quiz-title { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: 0; font-size: 11px; }
+      #question { grid-column: 1 / -1; grid-row: 2; font-size: 14px; }
+      .answers { flex: 1; margin: 0; }
+      .answers button { font-size: 13px; min-height: 33px; }
+      .answers button::before { display: none; }
+      .chase-actions { margin-top: 4px; }
+      .abilities { flex-wrap: nowrap; }
+      .abilities button { font-size: 10px; padding: 2px 3px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas"></canvas>
+  <header>
+    <div class="panel row">
+      <div class="status">
+        <span id="statusDot"></span>
+        <div id="hudStatusText">ПОГОНЯ</div>
+      </div>
+      <div class="pace"><span id="vanoSpeedLabel"></span><span id="carSpeedLabel"></span></div>
+      <div class="hud-actions">
+        <label class="time-control">
+          <span id="timeIcon" aria-hidden="true">☀️</span>
+          <select id="timeSelect" class="custom-select" aria-label="Время суток">
+            <option value="day">День</option>
+            <option value="evening">Вечер</option>
+            <option value="night">Ночь</option>
+          </select>
+        </label>
+        <button id="musicToggleBtn" type="button" aria-label="Музыка погони" title="Музыка погони">
+          <span id="musicIcon">🔇</span>
+        </button>
+        <button id="playPauseBtn" type="button" aria-label="Пауза / Воспроизведение">
+          <svg id="pauseIcon" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1.5"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1.5"></rect>
+          </svg>
+          <svg id="playIcon" class="hidden" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section id="captureCard" aria-label="Вано пойман" hidden>
+    <strong class="stamp">ОБЩИЙ ЗАЧЕТ</strong>
+    <p>Полежаева отправила Вано на зачёт.</p>
+    <button id="restartBtn" type="button">Убежать снова</button>
+  </section>
+
+  <footer>
+    <div class="panel">
+      <section class="quiz" aria-label="Вопрос">
+        <div class="quiz-title">
+          <span id="subject"></span>
+          <strong id="question" aria-live="polite"></strong>
+          <span id="feedback" role="status"></span>
+        </div>
+        <div class="answers" role="group" aria-labelledby="question">
+          <button type="button" id="answer1" data-key="1"></button>
+          <button type="button" id="answer2" data-key="2"></button>
+          <button type="button" id="answer3" data-key="3"></button>
+        </div>
+      </section>
+      <div class="chase-actions row">
+        <div class="abilities">
+          <button id="throwNotesBtn" type="button">📄 Подкинуть конспект / билет</button>
+          <button id="coffeePortBtn" type="button">☕ Кофе-буст</button>
+          <button id="automaticBtn" type="button">✨ Включить режим «А вдруг автомат?!»</button>
+          <button id="roadChecksBtn" type="button" aria-pressed="true">🚧 Срочная проверка билетов</button>
+        </div>
+
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Interactive 2D Cartoon Animation: "ВАНО" running away from the 4-person squad "ОБЩИЙ ЗАЧЕТ"
+     * Self-contained HTML5 Canvas 60FPS engine with quiz-driven speeds, dynamic chase distance,
+     * procedural cartoon chase music (Web Audio API), parallax city, dynamic time of day,
+     * hyperwarp motion blur, and camera shake.
+     */
+    (function () {
+      const canvas = document.getElementById('sceneCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // UI Elements
+      const vanoSpeedLabel = document.getElementById('vanoSpeedLabel');
+      const carSpeedLabel = document.getElementById('carSpeedLabel');
+      const hudStatusText = document.getElementById('hudStatusText');
+      const statusDot = document.getElementById('statusDot');
+      const timeSelect = document.getElementById('timeSelect');
+      const timeIcon = document.getElementById('timeIcon');
+      const throwNotesBtn = document.getElementById('throwNotesBtn');
+      const coffeePortBtn = document.getElementById('coffeePortBtn');
+      const automaticBtn = document.getElementById('automaticBtn');
+      const roadChecksBtn = document.getElementById('roadChecksBtn');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const playIcon = document.getElementById('playIcon');
+      const musicToggleBtn = document.getElementById('musicToggleBtn');
+      const musicIcon = document.getElementById('musicIcon');
+      const captureCard = document.getElementById('captureCard');
+      const restartBtn = document.getElementById('restartBtn');
+      const footer = document.querySelector('footer');
+      const boostDuration = 1.65;
+      const stumbleDuration = 1.05;
+      const hopeDuration = 1;
+      const sprintDuration = 1.1;
+      const vaultSpan = 112;
+      const checkTypes = ['checkpoint', 'registers', 'practice', 'coach'];
+      const coachLines = [
+        'ГОСПОДА', 'ЭТО У ВАС ТЕЛЕФОНЧИК?', 'НЯШНЫЙ КАК КОТ ДОМАШНИЙ',
+        'ИГРАЙ МОЯ БАЯН', 'У РОЯЛЯ ВСЕ ТЕ ЖЕ', 'ВЫ ПЯТИМИНУТКУ СДАЛИ?!', 'Я УСТАЛ,Я МУХОЖУК'
+      ];
+      const nightSigns = [
+        { lines: ['КАФЕДРА', 'СПАСЕНИЯ'], color: '#67e8f9' },
+        { lines: ['КОФЕПОРТ И', 'COFIX'], color: '#fcd34d' },
+        { lines: ['АЛЬТУШКИ', 'НА ДАЧЕ'], color: '#f9a8d4' }
+      ];
+      const chaseLines = [
+        ['vano', 'Я вообще-то за кофе вышел!'],
+        ['squad', 'Вано, билет сам себя не вытянет!'],
+        ['vano', 'Скорость зачтите как физру!'],
+        ['squad', 'Бег на зачёт идёт в зачёт?'],
+        ['vano', 'Можно автомат за выносливость?'],
+        ['squad', 'Мы только один вопрос зададим!'],
+        ['vano', 'У меня конспект в облаке. Вон он летит!'],
+        ['squad', 'В ведомости графы «убежал» нет!']
+      ];
+      const squad = [
+        { id: 4, offsetX: -66, offsetY: -7, scale: 0.95, phaseOffset: 0.4, ringX: -50, ringY: -20 },
+        { id: 2, offsetX: 16, offsetY: -6, scale: 0.97, phaseOffset: 2.1, ringX: 53, ringY: -19 },
+        { id: 1, offsetX: -24, offsetY: 3, scale: 1.02, phaseOffset: 1.2, ringX: -92, ringY: 19 },
+        { id: 3, offsetX: 58, offsetY: 4, scale: 1.00, phaseOffset: 3.1, ringX: 89, ringY: 20 }
+      ];
+
+      // Simulation State
+      const state = {
+        isPlaying: true,
+        vanoSpeed: 30,
+        vanoSpeedFactor: 0.30,
+        zachetSpeed: 18,
+        zachetSpeedFactor: 0.18,
+        maxSpeedFactor: 0.30,
+        chaseGap: 0.5,      // 0 = squad right on Vano's heels, 0.5 = normal, 1 = Vano far ahead
+        isCaught: false,    // True when zachetSpeed reaches 100 and catches Vano
+        catchProgress: 0,
+        captureTime: 0,
+        automaticTime: null,
+        nextLineAt: 4.5,
+        nextLineIndex: 0,
+        speech: null,
+        coffeeBoostTimer: 0,
+        dashOffset: 0,
+        coffeeSmokeTimer: 0,
+        throwPoseTimer: 0,
+        stumbleRunnerId: 0,
+        stumbleTimer: 0,
+        timeOfDay: 'day',   // 'day' | 'evening' | 'night'
+        worldDistance: 0,
+        vanoRunCycle: 0,
+        zachetRunCycle: 0,
+        time: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+        dpr: Math.min(window.devicePixelRatio || 1, 2)
+      };
+
+      let tossedNotes = null;
+      const roadChecks = {
+        enabled: true,
+        current: null,
+        remaining: [],
+        secondsToNext: 3.2,
+        coachLine: Math.floor(Math.random() * coachLines.length)
+      };
+      const clamp01 = value => Math.max(0, Math.min(1, value));
+      const lerp = (from, to, t) => from + (to - from) * t;
+      const smoothstep = t => t * t * (3 - 2 * t);
+      const chaseAudio = {
+        ctx: null,
+        isMuted: false,
+        isUnlocked: false,
+        step: 0,
+        nextNoteTime: 0,
+        timerId: null,
+
+        // Catchy cartoon chase melody in D Minor / Harmonic Minor (MIDI note numbers)
+        // 0 = rest
+        melody: [
+          62, 65, 69, 65,  62, 69, 68, 69,  // D4 F4 A4 F4 | D4 A4 G#4 A4
+          70, 69, 67, 65,  64, 67, 65, 64,  // Bb4 A4 G4 F4 | E4 G4 F4 E4
+          62, 65, 69, 74,  73, 74, 76, 74,  // D4 F4 A4 D5 | C#5 D5 E5 D5
+          70, 69, 67, 64,  62, 0,  69, 0,   // Bb4 A4 G4 E4 | D4 . A4 .
+          67, 70, 74, 70,  67, 74, 73, 74,  // G4 Bb4 D5 Bb4 | G4 D5 C#5 D5
+          76, 74, 72, 70,  69, 67, 65, 64,  // E5 D5 C5 Bb4 | A4 G4 F4 E4
+          62, 64, 65, 67,  69, 70, 73, 74,  // D4 E4 F4 G4 | A4 Bb4 C#5 D5
+          77, 76, 74, 73,  74, 0,  62, 0    // F5 E5 D5 C#5 | D5 . D4 .
+        ],
+        // Oom-pah galloping cartoon bassline
+        bass: [
+          38, 45, 41, 45,  38, 45, 41, 45,
+          43, 50, 46, 50,  45, 52, 49, 52,
+          38, 45, 41, 45,  38, 45, 41, 45,
+          43, 50, 45, 52,  38, 45, 38, 0,
+          43, 50, 46, 50,  43, 50, 46, 50,
+          48, 55, 52, 55,  45, 52, 49, 52,
+          38, 41, 43, 45,  46, 48, 49, 50,
+          41, 45, 49, 52,  50, 0,  38, 0
+        ],
+
+        midiToFreq(m) {
+          return 440 * Math.pow(2, (m - 69) / 12);
+        },
+
+        unlockAndStart() {
+          if (this.isMuted) return;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          if (!this.isUnlocked) {
+            this.isUnlocked = true;
+            this.nextNoteTime = this.ctx.currentTime + 0.05;
+            this.startScheduler();
+          }
+          this.updateIcon();
+        },
+
+        toggleMute() {
+          if (!this.isUnlocked) {
+            this.isMuted = false;
+            this.unlockAndStart();
+            return;
+          }
+          this.isMuted = !this.isMuted;
+          if (!this.isMuted && this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          this.updateIcon();
+        },
+
+        updateIcon() {
+          musicIcon.textContent = (!this.isUnlocked || this.isMuted) ? '🔇' : '🔊';
+        },
+
+        playMelodyNote(freq, time, dur) {
+          if (!this.ctx) return;
+          // Playful xylophone / brassy cartoon lead (triangle + square blend)
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc1.type = 'triangle';
+          osc2.type = 'square';
+          osc1.frequency.setValueAtTime(freq, time);
+          osc2.frequency.setValueAtTime(freq * 2, time); // bright octave harmonic
+
+          const subGain = this.ctx.createGain();
+          subGain.gain.setValueAtTime(0.18, time);
+
+          gain.gain.setValueAtTime(0.001, time);
+          gain.gain.linearRampToValueAtTime(0.11, time + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + dur * 0.92);
+
+          osc1.connect(gain);
+          osc2.connect(subGain);
+          subGain.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc1.start(time);
+          osc2.start(time);
+          osc1.stop(time + dur);
+          osc2.stop(time + dur);
+        },
+
+        playBassNote(freq, time, dur) {
+          if (!this.ctx) return;
+          // Bouncy tuba / pizzicato bass
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, time);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(340, time);
+
+          gain.gain.setValueAtTime(0.001, time);
+          gain.gain.linearRampToValueAtTime(0.14, time + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + dur * 0.85);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(time);
+          osc.stop(time + dur);
+        },
+
+        playPercussion(stepIdx, time) {
+          if (!this.ctx) return;
+          // Crisp hi-hat on every step, comedic snare pop on off-beats
+          const isSnare = stepIdx % 4 === 2;
+          const bufferSize = this.ctx.sampleRate * (isSnare ? 0.09 : 0.03);
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = isSnare ? 'bandpass' : 'highpass';
+          filter.frequency.setValueAtTime(isSnare ? 1400 : 6500, time);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(isSnare ? 0.07 : 0.03, time);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + (isSnare ? 0.085 : 0.028));
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(time);
+        },
+
+        playSlideWhistle(time) {
+          if (!this.ctx) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, time);
+          osc.frequency.exponentialRampToValueAtTime(1450, time + 0.16);
+          osc.frequency.exponentialRampToValueAtTime(780, time + 0.32);
+
+          gain.gain.setValueAtTime(0.001, time);
+          gain.gain.linearRampToValueAtTime(0.06, time + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, time + 0.34);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(time);
+          osc.stop(time + 0.35);
+        },
+
+        playCoffeeBoostFlourish() {
+          if (!this.ctx || this.isMuted) return;
+          const now = this.ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const t = now + i * 0.055;
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.12, t + 0.09);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.09, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.12);
+          });
+        },
+
+        playPaperStumbleSound() {
+          if (!this.ctx || this.isMuted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(720, now + 0.09);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.24);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        },
+
+        playRoadRumble() {
+          if (!this.ctx || this.isMuted) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(116, now);
+          osc.frequency.exponentialRampToValueAtTime(44, now + 0.32);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.34);
+        },
+
+        startScheduler() {
+          if (this.timerId) clearInterval(this.timerId);
+          this.timerId = setInterval(() => {
+            if (!this.ctx || !this.isUnlocked || this.isMuted || !state.isPlaying) {
+              if (this.ctx) this.nextNoteTime = this.ctx.currentTime + 0.05;
+              return;
+            }
+
+            // Tempo accelerates gently with chase speed (156 BPM -> 178 BPM) so notes stay crisp and undistorted
+            const bpm = 156 + Math.pow(state.maxSpeedFactor, 0.85) * 22;
+            const sixteenthDur = 60 / bpm / 4;
+
+            while (this.nextNoteTime < this.ctx.currentTime + 0.12) {
+              const idx = this.step % this.melody.length;
+              const mNote = this.melody[idx];
+              const bNote = this.bass[idx];
+
+              if (mNote > 0) {
+                this.playMelodyNote(this.midiToFreq(mNote), this.nextNoteTime, sixteenthDur * 0.96);
+              }
+              if (bNote > 0) {
+                this.playBassNote(this.midiToFreq(bNote), this.nextNoteTime, sixteenthDur * 0.98);
+              }
+              this.playPercussion(idx, this.nextNoteTime);
+
+              // Comedic cartoon slide whistle accent at phrase turnarounds
+              if (idx === 31 || idx === 63) {
+                this.playSlideWhistle(this.nextNoteTime);
+              }
+
+              this.nextNoteTime += sixteenthDur;
+              this.step++;
+            }
+          }, 30);
+        }
+      };
+
+      // Particle pools
+      const particles = [];
+      const sweatDrops = [];
+      const warpLines = [];
+      const clouds = [];
+      const stars = [];
+      const farBuildings = [];
+      const nearBuildings = [];
+      const lightPoles = [];
+
+      // Palettes for Time of Day
+      const themes = {
+        day: {
+          skyTop: '#2563eb',
+          skyMid: '#38bdf8',
+          skyBottom: '#bae6fd',
+          sunColor: '#fde047',
+          sunGlow: 'rgba(253, 224, 71, 0.35)',
+          cloudColor: '#ffffff',
+          farBuilding: '#64748b',
+          farWindow: '#94a3b8',
+          nearPalette: ['#f97316', '#eab308', '#ec4899', '#8b5cf6', '#06b6d4', '#10b981'],
+          windowLit: '#e0f2fe',
+          windowLitChance: 0.15,
+          roadColor: '#334155',
+          roadEdge: '#475569',
+          ambientOverlay: 'rgba(255, 255, 255, 0)',
+          headlights: false,
+          streetLights: false
+        },
+        evening: {
+          skyTop: '#1e1b4b',
+          skyMid: '#be185d',
+          skyBottom: '#fb923c',
+          sunColor: '#fb7185',
+          sunGlow: 'rgba(251, 113, 133, 0.45)',
+          cloudColor: '#fdba74',
+          farBuilding: '#311042',
+          farWindow: '#f472b6',
+          nearPalette: ['#7c2d12', '#831843', '#4c1d95', '#1e3a8a', '#701a75'],
+          windowLit: '#fde047',
+          windowLitChance: 0.65,
+          roadColor: '#1e293b',
+          roadEdge: '#334155',
+          ambientOverlay: 'rgba(249, 115, 22, 0.12)',
+          headlights: true,
+          streetLights: true
+        },
+        night: {
+          skyTop: '#020617',
+          skyMid: '#0f172a',
+          skyBottom: '#1e1b4b',
+          sunColor: '#f8fafc',
+          sunGlow: 'rgba(248, 250, 252, 0.25)',
+          cloudColor: '#1e293b',
+          farBuilding: '#090d16',
+          farWindow: '#38bdf8',
+          nearPalette: ['#172554', '#1e1b4b', '#1f2937', '#27272a', '#0f172a'],
+          windowLit: '#fef08a',
+          windowLitChance: 0.85,
+          roadColor: '#0f172a',
+          roadEdge: '#1e293b',
+          ambientOverlay: 'rgba(2, 6, 23, 0.35)',
+          headlights: true,
+          streetLights: true
+        }
+      };
+
+      // Initialize Environment Objects
+      function initWorldObjects() {
+        clouds.length = 0;
+        for (let i = 0; i < 8; i++) {
+          clouds.push({
+            x: Math.random() * 2000,
+            y: 40 + Math.random() * 140,
+            scale: 0.6 + Math.random() * 0.8,
+            speed: 0.08 + Math.random() * 0.07
+          });
+        }
+
+        stars.length = 0;
+        for (let i = 0; i < 70; i++) {
+          stars.push({
+            x: Math.random(),
+            y: Math.random() * 0.45,
+            size: 1 + Math.random() * 2.2,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        farBuildings.length = 0;
+        let fx = 0;
+        while (fx < 3200) {
+          const w = 70 + Math.random() * 90;
+          const h = 110 + Math.random() * 160;
+          farBuildings.push({
+            x: fx,
+            w,
+            h,
+            roofType: Math.floor(Math.random() * 3)
+          });
+          fx += w + 8 + Math.random() * 15;
+        }
+
+        nearBuildings.length = 0;
+        let nx = 0;
+        while (nx < 3600) {
+          const w = 100 + Math.random() * 110;
+          const h = 140 + Math.random() * 180;
+          const colorIdx = Math.floor(Math.random() * 6);
+          const cols = Math.floor((w - 24) / 26);
+          const rows = Math.floor((h - 36) / 30);
+          const windowSeeds = [];
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              windowSeeds.push(Math.random());
+            }
+          }
+          nearBuildings.push({
+            x: nx,
+            w,
+            h,
+            colorIdx,
+            cols,
+            rows,
+            windowSeeds,
+            sign: nightSigns[nearBuildings.length % nightSigns.length]
+          });
+          nx += w + 16 + Math.random() * 24;
+        }
+
+        lightPoles.length = 0;
+        for (let px = 0; px < 3200; px += 320) {
+          lightPoles.push({ x: px });
+        }
+
+        warpLines.length = 0;
+        for (let i = 0; i < 45; i++) {
+          warpLines.push({
+            x: Math.random() * 2000,
+            y: Math.random(),
+            len: 80 + Math.random() * 240,
+            thickness: 1.5 + Math.random() * 3.5,
+            hue: ['#38bdf8', '#f43f5e', '#facc15', '#a855f7', '#ffffff'][Math.floor(Math.random() * 5)],
+            speedMult: 0.8 + Math.random() * 0.7
+          });
+        }
+      }
+
+      // The first answer in each row is correct. Shuffle the choices on display.
+      const topics = [
+        { name: 'Матан', questions: [
+          ['(x³)′ = ?', '3x²', 'x²', '3x'],
+          ['(sin x)′ = ?', 'cos x', '−cos x', '−sin x'],
+          ['(cos x)′ = ?', '−sin x', 'sin x', '−cos x'],
+          ['(ln x)′ при x > 0', '1/x', 'x', '−1/x'],
+          ['(exp(2x))′ = ?', '2exp(2x)', 'exp(2x)', 'exp(2x)/2'],
+          ['∫₀¹ x² dx = ?', '1/3', '1/2', '2/3'],
+          ['∫₀¹ 2x dx = ?', '1', '2', '1/2'],
+          ['∫ sin x dx от 0 до π = ?', '2', '0', '1'],
+          ['lim sin x / x при x → 0', '1', '0', '∞'],
+          ['lim (1 − cos x)/x² при x → 0', '1/2', '1', '0'],
+          ['1 + 1/2 + 1/4 + 1/8 + … = ?', '2', '1', '∞'],
+          ['∫₁ᵉ dx/x = ?', '1', 'e', 'e − 1'],
+          ['(√x)′ при x > 0', '1/(2√x)', '2√x', '1/√x'],
+          ['lim (eˣ − 1)/x при x → 0', '1', '0', 'e'],
+          ['(sin 3x)′ = ?', '3 cos 3x', 'cos 3x', '−3 sin 3x']
+        ] },
+        { name: 'ТФКП', questions: [
+          ['i² = ?', '−1', '1', '−i'],
+          ['i³ = ?', '−i', 'i', '−1'],
+          ['i²⁰ = ?', '1', '−1', 'i'],
+          ['|3 + 4i| = ?', '5', '7', '25'],
+          ['|1 − i| = ?', '√2', '2', '0'],
+          ['Re(2 − 5i) = ?', '2', '−5', '5'],
+          ['Im(3 − 7i) = ?', '−7', '7', '−7i'],
+          ['Число, сопряжённое к 2 + i', '2 − i', '−2 + i', '−2 − i'],
+          ['1/i = ?', '−i', 'i', '−1'],
+          ['(1 + i)² = ?', '2i', '2', '−2i'],
+          ['(1 + i)(1 − i) = ?', '2', '0', '−2'],
+          ['exp(iπ) = ?', '−1', '1', 'i'],
+          ['exp(iπ/2) = ?', 'i', '−i', '−1'],
+          ['Вычет 3/z в нуле', '3', '0', '1'],
+          ['Порядок полюса 1/z² в нуле', '2', '1', '3']
+        ] }
+      ];
+      const quiz = {
+        topic: 0, bags: [[], []], score: 0, correct: 0, locked: 0,
+        prompt: document.getElementById('question'),
+        subject: document.getElementById('subject'),
+        feedback: document.getElementById('feedback'),
+        answers: [1, 2, 3].map(n => document.getElementById('answer' + n))
+      };
+
+      function nextQuestion() {
+        const topic = topics[quiz.topic];
+        const bag = quiz.bags[quiz.topic];
+        if (!bag.length) bag.push(...topic.questions);
+        const [row] = bag.splice(Math.floor(Math.random() * bag.length), 1);
+        const [prompt, correct, ...choices] = row;
+        quiz.correct = Math.floor(Math.random() * 3);
+        choices.splice(quiz.correct, 0, correct);
+        quiz.subject.textContent = topic.name;
+        quiz.prompt.textContent = prompt;
+        quiz.feedback.textContent = 'Счёт · ' + quiz.score;
+        quiz.feedback.className = '';
+        quiz.answers.forEach((button, index) => {
+          button.className = '';
+          button.textContent = choices[index];
+        });
+        quiz.topic = 1 - quiz.topic;
+        syncAnswers();
+      }
+
+      function syncAnswers() {
+        quiz.answers.forEach(button => {
+          button.disabled = !state.isPlaying || state.isCaught || quiz.locked > 0
+            || button.className === 'wrong' || waitingForAutomatic();
+        });
+      }
+
+      function answerQuestion(index) {
+        const button = quiz.answers[index];
+        if (button.disabled) return;
+        handleFirstUserGesture();
+        if (index === quiz.correct) {
+          quiz.score++;
+          quiz.locked = 0.85;
+          button.className = 'right';
+          quiz.feedback.className = 'right';
+          quiz.feedback.textContent = 'Верно! · ' + quiz.score;
+          state.vanoSpeed += (100 - state.vanoSpeed) * 0.42;
+          state.zachetSpeed *= 0.22;
+          state.catchProgress = 0;
+          state.chaseGap = Math.min(1, state.chaseGap + 0.24);
+          chaseAudio.playCoffeeBoostFlourish();
+        } else {
+          button.className = 'wrong';
+          quiz.feedback.className = 'wrong';
+          quiz.feedback.textContent = 'Ещё попытка';
+        }
+        updateUI();
+        syncAnswers();
+      }
+
+      quiz.answers.forEach((button, index) => {
+        button.addEventListener('click', () => answerQuestion(index));
+      });
+      window.addEventListener('keydown', event => {
+        if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.target === timeSelect) return;
+        if (/^[123]$/.test(event.key)) answerQuestion(Number(event.key) - 1);
+      });
+
+      function updateQuiz(dt) {
+        if (state.isCaught) return;
+        if (quiz.locked > 0) {
+          quiz.locked = Math.max(0, quiz.locked - dt);
+          if (!quiz.locked) nextQuestion();
+        } else {
+          state.zachetSpeed = Math.min(100, state.zachetSpeed + 4 * dt);
+          state.vanoSpeed = Math.max(25, state.vanoSpeed - 2.4 * dt);
+        }
+      }
+
+      function waitingForAutomatic() {
+        return state.automaticTime !== null && state.automaticTime < hopeDuration;
+      }
+
+      function say(speaker, line, duration = 2.45) {
+        state.speech = { speaker, line, until: state.time + duration };
+        state.nextLineAt = state.time + duration + 3.8;
+      }
+
+      function updateUI() {
+        const vVal = state.vanoSpeed;
+        const zVal = state.zachetSpeed;
+        const activeAutomatic = state.automaticTime !== null;
+        const waiting = waitingForAutomatic();
+        const boostBonus = state.coffeeBoostTimer > 0 || (activeAutomatic && !waiting) ? 0.55 : 0;
+        state.vanoSpeedFactor = waiting ? 0 : Math.min(1, vVal / 100 + boostBonus);
+
+        state.zachetSpeedFactor = zVal / 100;
+
+        state.maxSpeedFactor = Math.max(state.vanoSpeedFactor, state.zachetSpeedFactor);
+
+        vanoSpeedLabel.textContent = 'Вано ' + Math.round(state.vanoSpeedFactor * 100) + ' км/ч';
+        carSpeedLabel.textContent = 'Зачёт ' + Math.floor(zVal) + ' км/ч';
+        const maxVal = Math.max(vVal, zVal);
+        const tags = [];
+
+        let statusColor = '#22d3ee';
+        if (state.isCaught) {
+          tags.push('ВАНО ПОЙМАН');
+          statusColor = '#ef4444';
+        } else if (activeAutomatic) {
+          tags.push(waiting ? 'АВТОМАТ?!' : 'НЕТ, ОБЩИЙ ЗАЧЁТ');
+          statusColor = waiting ? '#c084fc' : '#f87171';
+        } else if (state.coffeeBoostTimer > 0) {
+          tags.push('КОФЕ-БУСТ! ⚡');
+          statusColor = '#fb923c';
+        } else if (state.stumbleTimer > 0) {
+          tags.push('А?! · СПОТКНУЛИСЬ');
+          statusColor = '#fbbf24';
+        } else if (getVaultProgress() !== null) {
+          tags.push('САЛЬТО!');
+          statusColor = '#fbbf24';
+        } else if (zVal >= 100) {
+          tags.push('РЫВОК НА ПЕРЕХВАТ!');
+          statusColor = '#ef4444';
+        } else if (maxVal >= 85) {
+          tags.push('ГИПЕРВАРП');
+          statusColor = '#e879f9';
+        } else if (maxVal >= 50) {
+          tags.push(zVal > vVal ? 'ЗАЧЁТ НАСТИГАЕТ!' : 'ВАНО ОТРЫВАЕТСЯ!');
+          statusColor = '#fbbf24';
+        } else if (zVal - vVal > 12) {
+          tags.push('ЗАЧЁТ НАСТИГАЕТ!');
+          statusColor = '#ef4444';
+        } else if (vVal - zVal > 12) {
+          tags.push('ВАНО ОТРЫВАЕТСЯ!');
+          statusColor = '#34d399';
+        } else {
+          tags.push('ПОГОНЯ');
+        }
+
+        hudStatusText.textContent = tags.join(' · ');
+        statusDot.style.setProperty('--status-color', statusColor);
+        coffeePortBtn.disabled = state.isCaught || activeAutomatic || state.coffeeBoostTimer > 0;
+        throwNotesBtn.disabled = state.isCaught || activeAutomatic || tossedNotes !== null;
+        automaticBtn.disabled = state.isCaught || activeAutomatic || state.coffeeBoostTimer > 0
+          || tossedNotes !== null || getVaultProgress() !== null;
+      }
+
+      function resetChase() {
+        state.isCaught = false;
+        state.catchProgress = 0;
+        state.captureTime = 0;
+        state.automaticTime = null;
+        state.speech = null;
+        state.nextLineAt = state.time + 4.5;
+        state.coffeeBoostTimer = 0;
+        state.dashOffset = 0;
+        state.coffeeSmokeTimer = 0;
+        state.throwPoseTimer = 0;
+        state.stumbleTimer = 0;
+        tossedNotes = null;
+        roadChecks.current = null;
+        roadChecks.secondsToNext = 3.2;
+        particles.length = 0;
+        sweatDrops.length = 0;
+        state.chaseGap = 0.5;
+        state.vanoSpeed = 30;
+        state.zachetSpeed = 18;
+        quiz.score = 0;
+        quiz.locked = 0;
+        nextQuestion();
+        captureCard.hidden = true;
+        updateUI();
+      }
+
+      function triggerThrowNotes() {
+        if (throwNotesBtn.disabled) return;
+        handleFirstUserGesture();
+
+        const { vanoX } = getChasePositions();
+        const target = squad[Math.floor(Math.random() * squad.length)];
+        tossedNotes = {
+          startX: vanoX / state.width,
+          target,
+          time: 0,
+          flightTime: 0.42,
+          landX: 0,
+          sheets: Array.from({ length: 6 }, (_, index) => ({
+            spread: (index - 2.5) * 5,
+            height: 18 + Math.random() * 22,
+            spin: (index % 2 === 0 ? 1 : -1) * (1.4 + Math.random()),
+            isTicket: index % 2 === 1
+          }))
+        };
+        state.throwPoseTimer = 0.24;
+        updateUI();
+      }
+
+      function triggerCoffeeBoost() {
+        if (coffeePortBtn.disabled) return;
+        handleFirstUserGesture();
+        state.coffeeBoostTimer = boostDuration;
+        state.coffeeSmokeTimer = 0;
+        chaseAudio.playCoffeeBoostFlourish();
+        say('vano', 'Двойной эспрессо. Без пересдачи!');
+        updateUI();
+      }
+
+      function triggerAutomatic() {
+        if (automaticBtn.disabled) return;
+        handleFirstUserGesture();
+        state.automaticTime = 0;
+        syncAnswers();
+        state.speech = null;
+        updateUI();
+      }
+
+      // Event Listeners (also unlock cartoon chase music on first interaction)
+      function handleFirstUserGesture() {
+        if (!chaseAudio.isUnlocked && !chaseAudio.isMuted) {
+          chaseAudio.unlockAndStart();
+        }
+      }
+
+      throwNotesBtn.addEventListener('click', triggerThrowNotes);
+      coffeePortBtn.addEventListener('click', triggerCoffeeBoost);
+      restartBtn.addEventListener('click', resetChase);
+      automaticBtn.addEventListener('click', triggerAutomatic);
+      roadChecksBtn.addEventListener('click', () => {
+        handleFirstUserGesture();
+        roadChecks.enabled = !roadChecks.enabled;
+        roadChecksBtn.setAttribute('aria-pressed', String(roadChecks.enabled));
+        if (!roadChecks.enabled && getVaultProgress() === null) roadChecks.current = null;
+        roadChecks.secondsToNext = 1.4;
+        updateUI();
+      });
+
+      timeSelect.addEventListener('change', (e) => {
+        handleFirstUserGesture();
+        state.timeOfDay = e.target.value;
+        const icons = { day: '☀️', evening: '🌇', night: '🌙' };
+        timeIcon.textContent = icons[state.timeOfDay] || '☀️';
+        if (!state.isCaught && state.automaticTime === null) {
+          if (state.timeOfDay === 'night') say('squad', 'Фонарик есть. Вано найдём!');
+          if (state.timeOfDay === 'evening') say('vano', 'До закрытия кофейни успею?');
+          if (state.timeOfDay === 'day') say('squad', 'Доброе утро! Вытягивай билет.');
+        }
+      });
+
+      musicToggleBtn.addEventListener('click', () => {
+        chaseAudio.toggleMute();
+      });
+
+      playPauseBtn.addEventListener('click', () => {
+        handleFirstUserGesture();
+        state.isPlaying = !state.isPlaying;
+        syncAnswers();
+        if (state.isPlaying) {
+          pauseIcon.classList.remove('hidden');
+          playIcon.classList.add('hidden');
+        } else {
+          pauseIcon.classList.add('hidden');
+          playIcon.classList.remove('hidden');
+        }
+      });
+
+      function getGroundY() {
+        const height = state.height;
+        return Math.min(height * (state.width < 640 ? 0.64 : 0.67), height - footer.offsetHeight - 33);
+      }
+
+      function getSquadScale() {
+        return state.width < 640 ? 0.72 : 0.96;
+      }
+
+      function getChasePositions() {
+        const { width, chaseGap, catchProgress, captureTime } = state;
+        const isMobile = width < 640;
+        const gapOffset = (chaseGap - 0.5) * 2;
+        const maxShift = width * (isMobile ? 0.11 : 0.14);
+        const meetX = width * 0.5;
+        const intercept = smoothstep(catchProgress);
+        const huddle = smoothstep(clamp01(captureTime / 0.68));
+        const squadX = lerp(width * (isMobile ? 0.27 : 0.33) - gapOffset * maxShift * 0.45,
+          meetX - 56 * getSquadScale(), intercept);
+        const vanoX = lerp(width * (isMobile ? 0.72 : 0.68) + gapOffset * maxShift * 0.55,
+          meetX + 21 * getSquadScale(), intercept) + state.dashOffset * maxShift;
+        return { squadX, vanoX: lerp(vanoX, meetX, huddle), huddle };
+      }
+
+      // Handle Responsive Canvas Resize
+      function resizeCanvas() {
+        state.width = window.innerWidth;
+        state.height = window.innerHeight;
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(state.width * state.dpr);
+        canvas.height = Math.floor(state.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // Helper: Draw Rounded Rect
+      function roundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      // Spawn Foot Dust Clouds & Panic Sweat Drops
+      function spawnParticles(squadX, squadY, vanoX, vanoY) {
+        const zachetSf = state.zachetSpeedFactor;
+        const vanoSf = state.vanoSpeedFactor;
+
+        // Foot dust clouds behind the 4-person pursuing squad
+        if (zachetSf > 0.08 && Math.random() < 0.45 + zachetSf * 0.5) {
+          const runnerOffset = (Math.random() - 0.5) * 140;
+          particles.push({
+            type: 'dust',
+            x: squadX + runnerOffset - 12,
+            y: squadY - 2 + (Math.random() - 0.5) * 6,
+            vx: -180 - zachetSf * 560 - Math.random() * 90,
+            vy: -14 - Math.random() * 34,
+            size: 8 + zachetSf * 11 + Math.random() * 6,
+            growth: 24 + Math.random() * 14,
+            alpha: 0.65,
+            life: 0,
+            maxLife: 0.38 + Math.random() * 0.22,
+            color: zachetSf > 0.75 ? '#bae6fd' : '#f1f5f9'
+          });
+
+          if (zachetSf > 0.6 && Math.random() < 0.45) {
+            particles.push({
+              type: 'spark',
+              x: squadX + runnerOffset - 10,
+              y: squadY - 2,
+              vx: -260 - zachetSf * 620,
+              vy: -30 - Math.random() * 80,
+              size: 2 + Math.random() * 2,
+              alpha: 0.95,
+              life: 0,
+              maxLife: 0.2 + Math.random() * 0.15,
+              color: Math.random() > 0.5 ? '#38bdf8' : '#fde047'
+            });
+          }
+        }
+
+        if (getVaultProgress() !== null) return;
+
+        // Vano sneaker dust / speed sparks
+        if (vanoSf > 0.08 && Math.random() < 0.6) {
+          particles.push({
+            type: 'dust',
+            x: vanoX - 8 + (Math.random() - 0.5) * 14,
+            y: vanoY - 3,
+            vx: -180 - vanoSf * 540,
+            vy: -15 - Math.random() * 35,
+            size: 7 + vanoSf * 9,
+            growth: 22,
+            alpha: 0.65,
+            life: 0,
+            maxLife: 0.35 + Math.random() * 0.2,
+            color: vanoSf > 0.75 ? '#fef08a' : '#ffffff'
+          });
+        }
+
+        // More sweat drops from Vano when Общий зачёт is close behind!
+        const dangerLevel = 1 - state.chaseGap;
+        if (Math.random() < 0.2 + dangerLevel * 0.55 + vanoSf * 0.25) {
+          sweatDrops.push({
+            x: vanoX - 10 + (Math.random() - 0.5) * 20,
+            y: vanoY - 78 + (Math.random() - 0.5) * 15,
+            vx: -110 - state.maxSpeedFactor * 240 - Math.random() * 60,
+            vy: -55 - Math.random() * 65,
+            gravity: 340,
+            life: 0,
+            maxLife: 0.45 + Math.random() * 0.2
+          });
+        }
+      }
+
+      function getVaultProgress() {
+        const check = roadChecks.current;
+        if (!check || Math.abs(check.offset) >= vaultSpan) return null;
+        return (vaultSpan - check.offset) / (vaultSpan * 2);
+      }
+
+      function updateRoadCheck(dt, groundY) {
+        const { vanoX, squadX } = getChasePositions();
+        if (!roadChecks.current) {
+          if (!roadChecks.enabled) return;
+          roadChecks.secondsToNext -= dt;
+          if (roadChecks.secondsToNext > 0) return;
+
+          // Draw each encounter once before refilling the pool, so the coach keeps coming back.
+          if (roadChecks.remaining.length === 0) roadChecks.remaining = [...checkTypes];
+          const index = Math.floor(Math.random() * roadChecks.remaining.length);
+          const [type] = roadChecks.remaining.splice(index, 1);
+          const line = type === 'coach' ? coachLines[roadChecks.coachLine] : null;
+          if (line) roadChecks.coachLine = (roadChecks.coachLine + 1) % coachLines.length;
+          roadChecks.current = {
+            type,
+            line,
+            manul: type === 'coach' && Math.random() < 0.42,
+            offset: Math.max(vaultSpan + 64, state.width - vanoX + 64),
+            passedRunners: new Set(),
+            rumbleAt: null
+          };
+        }
+
+        const check = roadChecks.current;
+        check.offset -= lerp(204, 330, state.maxSpeedFactor) * dt;
+        const x = vanoX + check.offset;
+        for (const runner of squad) {
+          const runnerX = squadX + runner.offsetX * getSquadScale();
+          if (x + 10 > runnerX || check.passedRunners.has(runner.id)) continue;
+          check.passedRunners.add(runner.id);
+          if (check.rumbleAt === null) {
+            check.rumbleAt = state.time;
+            chaseAudio.playRoadRumble();
+          }
+          for (let i = 0; i < 7; i++) {
+            particles.push({
+              type: 'dust',
+              x: x + (Math.random() - 0.5) * 32,
+              y: groundY + 9,
+              vx: (Math.random() - 0.7) * 140,
+              vy: -24 - Math.random() * 90,
+              size: 6 + Math.random() * 7,
+              growth: 28,
+              alpha: 0.68,
+              life: 0,
+              maxLife: 0.35 + Math.random() * 0.2,
+              color: '#c4b5fd'
+            });
+          }
+        }
+        if (x < -110 || (!roadChecks.enabled && getVaultProgress() === null)) {
+          roadChecks.current = null;
+          roadChecks.secondsToNext = 3.2 + Math.random() * 3.4;
+        }
+      }
+
+      function update(dt) {
+        if (!state.isPlaying) return;
+
+        state.time += dt;
+        updateQuiz(dt);
+        if (state.automaticTime !== null) {
+          const wasWaiting = waitingForAutomatic();
+          state.automaticTime += dt;
+          if (wasWaiting && !waitingForAutomatic()) {
+            syncAnswers();
+            chaseAudio.playSlideWhistle(chaseAudio.ctx ? chaseAudio.ctx.currentTime : 0);
+          }
+          if (state.automaticTime >= hopeDuration + sprintDuration) {
+            state.automaticTime = null;
+            say('vano', 'Тогда бегу на повышенную!');
+          }
+        }
+
+        const waiting = waitingForAutomatic();
+        const sprinting = state.automaticTime !== null && !waiting;
+        if (!state.isCaught && state.automaticTime === null && state.time >= state.nextLineAt) {
+          const [speaker, line] = chaseLines[state.nextLineIndex];
+          state.nextLineIndex = (state.nextLineIndex + 1) % chaseLines.length;
+          say(speaker, line);
+        }
+        state.coffeeBoostTimer = Math.max(0, state.coffeeBoostTimer - dt);
+        state.stumbleTimer = Math.max(0, state.stumbleTimer - dt);
+        state.throwPoseTimer = Math.max(0, state.throwPoseTimer - dt);
+        const boosting = state.coffeeBoostTimer > 0;
+        const groundY = getGroundY();
+
+        if (tossedNotes) {
+          const notes = tossedNotes;
+          const previousTime = notes.time;
+          notes.time += dt;
+          if (!state.isCaught && previousTime < notes.flightTime && notes.time >= notes.flightTime) {
+            const { squadX } = getChasePositions();
+            notes.landX = (squadX + notes.target.offsetX * getSquadScale()) / state.width;
+            state.stumbleRunnerId = notes.target.id;
+            state.stumbleTimer = stumbleDuration;
+            chaseAudio.playPaperStumbleSound();
+          }
+          if (notes.time >= notes.flightTime + stumbleDuration) tossedNotes = null;
+        }
+
+        if (state.isCaught) {
+          state.captureTime += dt;
+          revealCaptureCard();
+        } else if (!waiting) {
+          const accelerating = boosting || sprinting;
+          const intercepting = state.zachetSpeed >= 100 && !accelerating && state.stumbleTimer <= 0;
+          const speedDiff = state.vanoSpeedFactor - state.zachetSpeedFactor;
+          const targetGap = accelerating ? 0.96 : clamp01(0.5 + speedDiff * 1.4);
+          state.chaseGap = lerp(state.chaseGap, targetGap, Math.min(1, dt * (accelerating ? 8 : 3.5)));
+          state.dashOffset = lerp(state.dashOffset, accelerating ? 0.5 : 0, Math.min(1, dt * 10));
+          state.catchProgress = clamp01(state.catchProgress + dt * (intercepting ? 0.58 : -2.6));
+          updateRoadCheck(dt, groundY);
+          if (state.catchProgress === 1 && getVaultProgress() === null) {
+            state.isCaught = true;
+            syncAnswers();
+            tossedNotes = null;
+            roadChecks.current = null;
+            chaseAudio.playSlideWhistle(chaseAudio.ctx ? chaseAudio.ctx.currentTime : 0);
+
+            for (let i = 0; i < 24; i++) {
+              const angle = Math.PI * 2 * i / 24;
+              const speed = 80 + Math.random() * 145;
+              particles.push({
+                type: i % 2 === 0 ? 'spark' : 'dust',
+                x: state.width * 0.5,
+                y: groundY - 24,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 48,
+                size: i % 2 === 0 ? 3.5 : 12,
+                growth: 22,
+                alpha: 0.92,
+                life: 0,
+                maxLife: 0.48 + Math.random() * 0.22,
+                color: ['#facc15', '#38bdf8', '#f43f5e'][i % 3]
+              });
+            }
+          }
+        }
+
+        updateUI();
+
+        // Brake the scenery to a stop as the squad closes the circle.
+        const brake = state.isCaught ? 1 - smoothstep(clamp01(state.captureTime / 0.58)) : Number(!waiting);
+        const worldSpeed = 260 + Math.pow(state.maxSpeedFactor, 1.65) * 3940;
+        state.worldDistance += worldSpeed * brake * dt;
+        state.vanoRunCycle += (11 + state.vanoSpeedFactor * 44) * brake * dt;
+        state.zachetRunCycle += (11 + state.zachetSpeedFactor * 44) * brake * dt;
+
+        if (!state.isCaught && !waiting) {
+          const { squadX, vanoX } = getChasePositions();
+          spawnParticles(squadX, groundY + 10, vanoX, groundY + 8);
+          if (boosting) {
+            state.coffeeSmokeTimer -= dt;
+            if (state.coffeeSmokeTimer <= 0) {
+              state.coffeeSmokeTimer = 0.046;
+              particles.push({
+                type: 'dust',
+                x: vanoX - 20 - Math.random() * 14,
+                y: groundY - 7 - Math.random() * 14,
+                vx: -130 - Math.random() * 160,
+                vy: -36 - Math.random() * 40,
+                size: 7 + Math.random() * 8,
+                growth: 42,
+                alpha: 0.87,
+                life: 0,
+                maxLife: 0.35 + Math.random() * 0.2,
+                color: Math.random() < 0.45 ? '#fde68a' : '#f8fafc'
+              });
+            }
+          }
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            particles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.growth) {
+            p.size = Math.max(1, p.size + p.growth * dt);
+          }
+          if (p.type === 'spark') {
+            p.vy += 320 * dt;
+          }
+        }
+
+        // Update sweat drops
+        for (let i = sweatDrops.length - 1; i >= 0; i--) {
+          const s = sweatDrops[i];
+          s.life += dt;
+          if (s.life >= s.maxLife) {
+            sweatDrops.splice(i, 1);
+            continue;
+          }
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += s.gravity * dt;
+        }
+      }
+
+      // Draw Sky, Sun/Moon, Stars, Clouds
+      function drawSkyAndAtmosphere(w, h, groundY, theme) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        skyGrad.addColorStop(0, theme.skyTop);
+        skyGrad.addColorStop(0.55, theme.skyMid);
+        skyGrad.addColorStop(1, theme.skyBottom);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, groundY);
+
+        // Twinkling Stars at Evening & Night
+        if (state.timeOfDay !== 'day') {
+          const starAlpha = state.timeOfDay === 'night' ? 0.9 : 0.4;
+          for (const st of stars) {
+            const twinkle = 0.55 + 0.45 * Math.sin(state.time * 4 + st.phase);
+            ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * twinkle})`;
+            ctx.beginPath();
+            ctx.arc(st.x * w, st.y * groundY, st.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Sun or Moon
+        const sunX = w * 0.78;
+        const sunY = state.timeOfDay === 'evening' ? groundY * 0.62 : groundY * 0.25;
+        const sunR = state.timeOfDay === 'evening' ? 46 : 36;
+
+        const glow = ctx.createRadialGradient(sunX, sunY, sunR * 0.3, sunX, sunY, sunR * 2.8);
+        glow.addColorStop(0, theme.sunGlow);
+        glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = theme.sunColor;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cartoon Clouds with Motion Stretch at High Speed
+        const stretch = 1 + Math.pow(state.maxSpeedFactor, 1.5) * 4.5;
+        ctx.fillStyle = theme.cloudColor;
+        for (const c of clouds) {
+          const cx = ((c.x - state.worldDistance * c.speed) % (w + 300) + (w + 300)) % (w + 300) - 150;
+          ctx.save();
+          ctx.translate(cx, c.y);
+          ctx.scale(c.scale * stretch, c.scale);
+          ctx.globalAlpha = state.timeOfDay === 'night' ? 0.35 : 0.88;
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.arc(22, -6, 30, 0, Math.PI * 2);
+          ctx.arc(48, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Draw Parallax Stylized Cartoon City
+      function drawCity(w, groundY, theme) {
+        const speedBlur = waitingForAutomatic() ? 0 : Math.pow(state.maxSpeedFactor, 1.8) * 65;
+
+        // 1. Far Skyline Layer
+        const farLoop = 3200;
+        const farScroll = (state.worldDistance * 0.22) % farLoop;
+        for (const b of farBuildings) {
+          let bx = b.x - farScroll;
+          if (bx + b.w < -100) bx += farLoop;
+          if (bx > w + 100) continue;
+
+          ctx.fillStyle = theme.farBuilding;
+          roundRect(ctx, bx - speedBlur * 0.25, groundY - b.h, b.w + speedBlur * 0.5, b.h + 10, 6);
+          ctx.fill();
+
+          if (b.roofType === 1) {
+            ctx.fillRect(bx + b.w * 0.45, groundY - b.h - 22, 5, 22);
+          } else if (b.roofType === 2) {
+            ctx.beginPath();
+            ctx.moveTo(bx + 8, groundY - b.h);
+            ctx.lineTo(bx + b.w * 0.5, groundY - b.h - 24);
+            ctx.lineTo(bx + b.w - 8, groundY - b.h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // 2. Near Colorful Cartoon Buildings Layer
+        const nearLoop = 3600;
+        const nearScroll = (state.worldDistance * 0.55) % nearLoop;
+        for (const b of nearBuildings) {
+          let bx = b.x - nearScroll;
+          if (bx + b.w < -150) bx += nearLoop;
+          if (bx > w + 150) continue;
+
+          const drawX = bx - speedBlur * 0.45;
+          const drawW = b.w + speedBlur * 0.9;
+          const drawY = groundY - b.h;
+
+          // Building body with cartoon outline
+          ctx.fillStyle = theme.nearPalette[b.colorIdx % theme.nearPalette.length];
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          roundRect(ctx, drawX, drawY, drawW, b.h + 8, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          // Roof trim
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+          ctx.fillRect(drawX + 4, drawY + 4, drawW - 8, 10);
+
+          // Windows (stretched horizontally during hyperwarp)
+          let seedIdx = 0;
+          const winW = 14 + speedBlur * 0.6;
+          const winH = 18;
+          for (let r = 0; r < b.rows; r++) {
+            for (let c = 0; c < b.cols; c++) {
+              const seed = b.windowSeeds[seedIdx++] || 0;
+              const isLit = seed < theme.windowLitChance;
+              ctx.fillStyle = isLit ? theme.windowLit : 'rgba(15, 23, 42, 0.45)';
+              const wx = drawX + 14 + c * 26;
+              const wy = drawY + 24 + r * 30;
+              roundRect(ctx, wx, wy, winW, winH, 3);
+              ctx.fill();
+            }
+          }
+
+          if (state.timeOfDay === 'night') {
+            drawNightSign(b.sign, drawX + drawW / 2, Math.max(drawY + 16, groundY - 187, 61), b.w);
+          }
+        }
+      }
+
+      function drawNightSign(sign, centerX, y, buildingWidth) {
+        const width = Math.min(buildingWidth - 14, 140);
+        ctx.save();
+        ctx.translate(centerX, y);
+        ctx.fillStyle = '#090e20';
+        ctx.strokeStyle = sign.color;
+        ctx.lineWidth = 1.7;
+        ctx.shadowColor = sign.color;
+        ctx.shadowBlur = 10;
+        roundRect(ctx, -width / 2, 0, width, 35, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 4;
+        ctx.fillStyle = sign.color;
+        ctx.font = '800 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sign.lines[0], 0, 10.5, width - 8);
+        ctx.fillText(sign.lines[1], 0, 24.5, width - 8);
+        ctx.restore();
+      }
+
+      // Draw Railway Tracks, Roadbed & Street Lights
+      function drawRoadAndTracks(w, h, groundY, theme) {
+        // Road & Track Bed
+        ctx.fillStyle = theme.roadColor;
+        ctx.fillRect(0, groundY, w, h - groundY);
+
+        // Top curb / embankment border
+        ctx.fillStyle = theme.roadEdge;
+        ctx.fillRect(0, groundY - 6, w, 12);
+
+        // Moving Wooden Railway Ties / Sleepers
+        const tieSpacing = 48;
+        const tieOffset = state.worldDistance % tieSpacing;
+        const tieStretch = 1 + Math.pow(state.maxSpeedFactor, 1.5) * 2.5;
+
+        ctx.fillStyle = '#451a03';
+        for (let tx = -tieSpacing; tx < w + tieSpacing; tx += tieSpacing) {
+          roundRect(ctx, tx - tieOffset, groundY + 6, 16 * tieStretch, 12, 3);
+          ctx.fill();
+        }
+
+        // Steel Rails
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(0, groundY + 4, w, 4);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(0, groundY + 4, w, 1.5);
+
+        // Dashed Highway / Track Center Line
+        const dashPeriod = 110;
+        const dashOffset = state.worldDistance % dashPeriod;
+        const dashLen = 52 + Math.pow(state.maxSpeedFactor, 1.4) * 140;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        for (let dx = -dashPeriod * 2; dx < w + dashPeriod * 2; dx += dashPeriod) {
+          roundRect(ctx, dx - dashOffset, groundY + 34, dashLen, 6, 3);
+          ctx.fill();
+        }
+
+        // Street Light Poles
+        const poleLoop = 3200;
+        const poleScroll = (state.worldDistance * 0.95) % poleLoop;
+        for (const p of lightPoles) {
+          let px = p.x - poleScroll;
+          if (px < -120) px += poleLoop;
+          if (px > w + 120) continue;
+
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(px, groundY - 4);
+          ctx.lineTo(px, groundY - 115);
+          ctx.lineTo(px + 24, groundY - 122);
+          ctx.stroke();
+
+          // Lamp fixture
+          ctx.fillStyle = theme.streetLights ? '#fef08a' : '#64748b';
+          ctx.beginPath();
+          ctx.arc(px + 24, groundY - 120, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (theme.streetLights) {
+            const cone = ctx.createRadialGradient(px + 24, groundY - 115, 4, px + 24, groundY - 40, 95);
+            cone.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+            cone.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = cone;
+            ctx.beginPath();
+            ctx.moveTo(px + 18, groundY - 118);
+            ctx.lineTo(px + 85, groundY + 12);
+            ctx.lineTo(px - 35, groundY + 12);
+            ctx.lineTo(px + 30, groundY - 118);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      // Draw Particles (Dust Clouds & Speed Sparks)
+      function drawParticles() {
+        for (const p of particles) {
+          const progress = p.life / p.maxLife;
+          const alpha = p.alpha * (1 - progress);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+
+          if (p.type === 'dust') {
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.type === 'spark') {
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = p.size;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // =========================================================================
+      // Draw Group of 4 Cartoon Runners ("ОБЩИЙ ЗАЧЕТ") Styled After Reference Photos
+      // =========================================================================
+      function drawZachetSquad(centerX, groundY, theme) {
+        const sf = state.zachetSpeedFactor;
+        const groupScale = getSquadScale();
+
+        ctx.save();
+        ctx.translate(centerX, groundY);
+        ctx.scale(groupScale, groupScale);
+
+        if (state.automaticTime === null) {
+          ctx.save();
+          const bannerFloat = Math.sin(state.time * 8 + 1.2) * 3.5;
+          const bannerY = -126 + bannerFloat;
+
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.85)';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = '#0f172a';
+          roundRect(ctx, -84, bannerY - 16, 168, 28, 14);
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.8;
+          roundRect(ctx, -84, bannerY - 16, 168, 28, 14);
+          ctx.stroke();
+
+          // Pointer triangle under banner
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(-7, bannerY + 12);
+          ctx.lineTo(7, bannerY + 12);
+          ctx.lineTo(0, bannerY + 19);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 14.5px "Fredoka", "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('ОБЩИЙ ЗАЧЕТ', 0, bannerY - 1.5);
+          ctx.restore();
+        }
+
+        for (const runner of squad) {
+          drawSquadRunner({ ...runner, sf, theme });
+        }
+        ctx.restore();
+      }
+
+      function drawCaptureHuddle(squadX, vanoX, groundY, huddle, theme) {
+        const scale = getSquadScale();
+        const centerX = state.width / 2;
+
+        const drawRunner = (runner) => {
+          ctx.save();
+          ctx.translate(lerp(squadX, centerX, huddle), groundY);
+          ctx.scale(scale, scale);
+          drawSquadRunner({
+            ...runner,
+            offsetX: lerp(runner.offsetX, runner.ringX, huddle),
+            offsetY: lerp(runner.offsetY, runner.ringY, huddle),
+            direction: runner.ringX > 0 && huddle > 0.45 ? -1 : 1,
+            sf: 0,
+            theme
+          });
+          ctx.restore();
+        };
+
+        drawRunner(squad[0]);
+        drawRunner(squad[1]);
+        drawVanoCharacter(vanoX, groundY);
+        drawRunner(squad[2]);
+        drawRunner(squad[3]);
+      }
+
+      // Individual Cartoon Runner Builder for the 4 Reference Characters
+      function drawSquadRunner({ id, offsetX, offsetY, scale, phaseOffset, sf, theme, direction = 1 }) {
+        const isStumbling = !state.isCaught && state.stumbleTimer > 0 && state.stumbleRunnerId === id;
+        const stumbleAge = stumbleDuration - state.stumbleTimer;
+        const jump = isStumbling ? Math.sin(Math.PI * clamp01(stumbleAge / 0.44)) * 30 : 0;
+        const lag = isStumbling ? 45 * Math.sin(Math.PI * clamp01(stumbleAge / stumbleDuration)) : 0;
+        const cycle = state.isCaught ? 0 : state.zachetRunCycle + phaseOffset;
+        const bob = state.isCaught ? 0 : isStumbling ? jump : Math.abs(Math.sin(cycle)) * (5 + sf * 4.5);
+        const forwardLean = state.isCaught ? 0.04 : isStumbling ? -0.34 : (0.22 + sf * 0.22);
+
+        ctx.save();
+        ctx.translate(offsetX - lag, offsetY - bob);
+        ctx.scale(scale, scale);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0, bob + 8, 22, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Comic "А?!" callout bubble when stumbling on tossed notes/tickets
+        if (isStumbling) {
+          ctx.save();
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          roundRect(ctx, -20, -119, 42, 24, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(-2, -96);
+          ctx.lineTo(9, -96);
+          ctx.lineTo(6, -89);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 13px "Fredoka", "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('А?!', 1, -106.5);
+          ctx.restore();
+        }
+
+        ctx.scale(direction, 1);
+
+        const hasHeadlamp = state.timeOfDay === 'night' && id === 3;
+        if (!state.isCaught && (hasHeadlamp || (theme.headlights && id === 2))) {
+          const lampY = hasHeadlamp ? -76 : -40;
+          ctx.save();
+          const beamGrad = ctx.createLinearGradient(18, lampY, 190, lampY + 35);
+          beamGrad.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
+          beamGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.25)');
+          beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(18, lampY - 4);
+          ctx.lineTo(190, lampY - 23);
+          ctx.lineTo(190, lampY + 57);
+          ctx.lineTo(18, lampY + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.rotate(forwardLean);
+
+        // 1. LEGS (Speed blur wheel when Zachet speed > 0.45, otherwise articulated running legs)
+        const legConfigs = {
+          1: { pants1: '#1e3a8a', pants2: '#2563eb', shoe: '#334155', whirl1: 'rgba(59, 130, 246, 0.85)', whirl2: 'rgba(255, 255, 255, 0.75)' },
+          2: { pants1: '#0f172a', pants2: '#1e293b', shoe: '#090d16', whirl1: 'rgba(244, 114, 182, 0.85)', whirl2: 'rgba(56, 189, 248, 0.75)' },
+          3: { pants1: '#111827', pants2: '#1f2937', shoe: '#0f172a', whirl1: 'rgba(168, 85, 247, 0.85)', whirl2: 'rgba(250, 204, 21, 0.75)' },
+          4: { pants1: '#1e293b', pants2: '#334155', shoe: '#0f172a', whirl1: 'rgba(56, 189, 248, 0.85)', whirl2: 'rgba(255, 255, 255, 0.75)' }
+        };
+        const lc = legConfigs[id];
+
+        if (sf > 0.45 && !isStumbling) {
+          ctx.save();
+          ctx.translate(0, -13);
+          const wheelR = 18 + sf * 4.5;
+          const whirlGrad = ctx.createRadialGradient(0, 0, 3, 0, 0, wheelR);
+          whirlGrad.addColorStop(0, lc.whirl1);
+          whirlGrad.addColorStop(0.65, lc.whirl2);
+          whirlGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = whirlGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(cycle * 1.4);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          for (let i = 0; i < 3; i++) {
+            ctx.rotate((Math.PI * 2) / 3);
+            ctx.beginPath();
+            ctx.arc(0, 0, wheelR * 0.62, 0, Math.PI * 0.85);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          drawRunnerLeg(0, -22, cycle, lc.pants1, lc.shoe);
+          drawRunnerLeg(0, -22, cycle + Math.PI, lc.pants2, lc.shoe);
+        }
+
+        // 2. BACK ARM
+        const armSwing = Math.sin(cycle) * 1.05;
+        drawRunnerArm(-3, -46, -armSwing - 0.55, '#fed7aa', null);
+
+        // 3. TORSO / OUTFIT (Tailored to each reference photo!)
+        if (id === 1) {
+          // Photo 1: Blue & white plaid buttoned shirt
+          ctx.fillStyle = '#3b82f6';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          roundRect(ctx, -12, -52, 24, 30, 8);
+          ctx.fill();
+
+          ctx.save();
+          roundRect(ctx, -12, -52, 24, 30, 8);
+          ctx.clip();
+          // Plaid grid lines
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+          ctx.lineWidth = 2;
+          for (let px = -10; px <= 12; px += 7) {
+            ctx.beginPath();
+            ctx.moveTo(px, -52);
+            ctx.lineTo(px, -22);
+            ctx.stroke();
+          }
+          for (let py = -48; py <= -24; py += 7) {
+            ctx.beginPath();
+            ctx.moveTo(-12, py);
+            ctx.lineTo(12, py);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(30, 58, 138, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(2, -52);
+          ctx.lineTo(2, -22);
+          ctx.stroke();
+          ctx.restore();
+
+          roundRect(ctx, -12, -52, 24, 30, 8);
+          ctx.stroke();
+        } else if (id === 2) {
+          // Photo 2: Dark pinstripe suit jacket, white collared shirt, diagonal striped tie (pink/black/white)
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          roundRect(ctx, -13, -52, 26, 31, 8);
+          ctx.fill();
+
+          // Subtle pinstripes
+          ctx.save();
+          roundRect(ctx, -13, -52, 26, 31, 8);
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 1;
+          for (let sx = -10; sx <= 10; sx += 5) {
+            ctx.beginPath();
+            ctx.moveTo(sx, -52);
+            ctx.lineTo(sx, -21);
+            ctx.stroke();
+          }
+          // White shirt V-neck
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(-2, -52);
+          ctx.lineTo(11, -52);
+          ctx.lineTo(5, -31);
+          ctx.closePath();
+          ctx.fill();
+
+          // Diagonal striped tie (pink / dark / white)
+          ctx.fillStyle = '#f472b6';
+          ctx.beginPath();
+          ctx.moveTo(3, -51);
+          ctx.lineTo(7, -51);
+          ctx.lineTo(8, -28);
+          ctx.lineTo(5, -24);
+          ctx.lineTo(2, -28);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.8;
+          for (let ty = -48; ty <= -28; ty += 5) {
+            ctx.beginPath();
+            ctx.moveTo(2, ty);
+            ctx.lineTo(8, ty + 3);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          roundRect(ctx, -13, -52, 26, 31, 8);
+          ctx.stroke();
+        } else if (id === 3) {
+          // Photo 3: Black turtleneck sweater
+          ctx.fillStyle = '#111827';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          roundRect(ctx, -11, -51, 22, 29, 8);
+          ctx.fill();
+          ctx.stroke();
+          // High turtleneck collar
+          ctx.fillStyle = '#1f2937';
+          roundRect(ctx, -5, -56, 12, 7, 3);
+          ctx.fill();
+          ctx.stroke();
+        } else if (id === 4) {
+          // Photo 4: Dark navy sweater with white & grey shoulder stripes over white shirt collar
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#020617';
+          ctx.lineWidth = 3;
+          roundRect(ctx, -12, -52, 24, 30, 8);
+          ctx.fill();
+
+          // White shirt collar peeking out at neck
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(-3, -52);
+          ctx.lineTo(9, -52);
+          ctx.lineTo(4, -46);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bold white & slate-grey shoulder stripe
+          ctx.fillStyle = '#f8fafc';
+          roundRect(ctx, -10, -51, 14, 6, 3);
+          ctx.fill();
+          ctx.fillStyle = '#475569';
+          roundRect(ctx, -10, -45, 13, 3.5, 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#020617';
+          roundRect(ctx, -12, -52, 24, 30, 8);
+          ctx.stroke();
+        }
+
+        // 4. FRONT ARM + SIGNATURE PROPS (Book for #1, Multi-stone ring & pen for #3, Flashlight at night)
+        if (id === 1) {
+          drawRunnerArm(5, -46, armSwing - 1.15, '#fed7aa', 'book');
+        } else if (id === 3) {
+          drawRunnerArm(5, -46, armSwing - 1.2, '#fed7aa', 'ring_pen');
+        } else if (theme.headlights && id === 2) {
+          drawRunnerArm(5, -46, -0.95, '#fed7aa', 'flashlight');
+        } else {
+          drawRunnerArm(5, -46, armSwing - 1.0, '#fed7aa', null);
+        }
+
+        // 5. CARTOON HEAD & DISTINCTIVE FEATURES FROM EACH PHOTO
+        drawSquadHead(id, sf, hasHeadlamp);
+
+        ctx.restore();
+      }
+
+      // Draw Expressive Cartoon Heads Matching All 4 Photos
+      function drawSquadHead(id, sf, hasHeadlamp) {
+        ctx.save();
+        ctx.translate(3, -66);
+        ctx.rotate(-0.1 + Math.sin(state.time * 24 + id) * 0.04);
+
+        // Face base
+        ctx.fillStyle = '#fed7aa';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (id === 1) {
+          // Photo 1: Long brown hair tied back in a fluttering ponytail + mustache & light goatee
+          // Fluttering ponytail behind head
+          ctx.save();
+          const tailWave = Math.sin(state.time * 22) * (5 + sf * 6);
+          ctx.fillStyle = '#5c4033';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-13, -3);
+          ctx.quadraticCurveTo(-26, -6 + tailWave, -36 - sf * 10, 4 - tailWave);
+          ctx.quadraticCurveTo(-24, 10, -12, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // Top brown hair swept back
+          ctx.fillStyle = '#5c4033';
+          ctx.beginPath();
+          ctx.arc(0, -2, 16, Math.PI * 0.85, Math.PI * 2.02);
+          ctx.quadraticCurveTo(4, -9, -14, -4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Determined eyes
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(6, -3, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(7.5, -3, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Eyebrow
+          ctx.strokeStyle = '#3e2723';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(2, -9);
+          ctx.lineTo(11, -7);
+          ctx.stroke();
+
+          // Mustache & light stubble
+          ctx.fillStyle = '#4e342e';
+          ctx.beginPath();
+          ctx.moveTo(3, 5);
+          ctx.quadraticCurveTo(8, 3, 13, 6);
+          ctx.quadraticCurveTo(8, 7.5, 3, 5);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(78, 52, 46, 0.35)';
+          ctx.beginPath();
+          ctx.arc(8, 11, 4, 0, Math.PI);
+          ctx.fill();
+
+        } else if (id === 2) {
+          // Photo 2: Smooth brown side-parted hair + tinted amber-brown rectangular glasses
+          ctx.fillStyle = '#6d4c41';
+          ctx.beginPath();
+          ctx.arc(0, -2, 16, Math.PI * 0.82, Math.PI * 2.08);
+          ctx.quadraticCurveTo(8, -8, -4, -7);
+          ctx.quadraticCurveTo(-10, -4, -14, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Eyes behind tinted glasses
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(6, -2.5, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(7.5, -2.5, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Tinted amber-brown rectangular glasses
+          ctx.fillStyle = 'rgba(180, 110, 60, 0.45)';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 2;
+          roundRect(ctx, 1, -6.5, 12, 7.5, 2);
+          ctx.fill();
+          ctx.stroke();
+          // Temple arm
+          ctx.beginPath();
+          ctx.moveTo(-12, -3);
+          ctx.lineTo(1, -3);
+          ctx.stroke();
+
+          // Serious calling mouth ("Эй, Вано!")
+          ctx.fillStyle = '#991b1b';
+          ctx.beginPath();
+          ctx.ellipse(8, 7.5, 3.5, 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 3) {
+          // Photo 3: Woman with short dark hair & bangs + thin rectangular glasses
+          ctx.fillStyle = '#1c1917';
+          ctx.beginPath();
+          ctx.arc(-1, -2, 16.5, Math.PI * 0.78, Math.PI * 2.12);
+          // Feathered bangs on forehead
+          ctx.lineTo(13, -5);
+          ctx.lineTo(9, -9);
+          ctx.lineTo(5, -5);
+          ctx.lineTo(1, -9);
+          ctx.lineTo(-4, -4);
+          ctx.lineTo(-12, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Eyes
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(6, -1.5, 4.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#292524';
+          ctx.beginPath();
+          ctx.arc(7.5, -1.5, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Thin metallic rectangular glasses
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 1.7;
+          roundRect(ctx, 1.5, -5.5, 11.5, 7, 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-11, -2.5);
+          ctx.lineTo(1.5, -2.5);
+          ctx.stroke();
+
+          // Determined pursed lips
+          ctx.strokeStyle = '#be185d';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(5, 7.5);
+          ctx.lineTo(11, 7.5);
+          ctx.stroke();
+
+          if (hasHeadlamp) {
+            ctx.fillStyle = '#334155';
+            roundRect(ctx, -13, -13, 27, 4, 2);
+            ctx.fill();
+            ctx.shadowColor = '#fef08a';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#fef9c3';
+            roundRect(ctx, 7, -15, 11, 8, 3);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+
+        } else if (id === 4) {
+          // Photo 4: Short cropped brown buzz-cut hair + thin rectangular glasses
+          ctx.fillStyle = '#6d4c41';
+          ctx.beginPath();
+          ctx.arc(-1, -2, 16, Math.PI * 0.85, Math.PI * 2.02);
+          ctx.quadraticCurveTo(3, -11, -13, -4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Focused eyes
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(6, -2.5, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(7.6, -2.5, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Thin silver/dark rectangular glasses
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 1.7;
+          roundRect(ctx, 1.5, -6.5, 11.5, 7, 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-11, -3);
+          ctx.lineTo(1.5, -3);
+          ctx.stroke();
+
+          // Focused determined mouth
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(5, 7.5);
+          ctx.lineTo(11, 7);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // Helper: Articulated Leg for Squad Runners
+      function drawRunnerLeg(hx, hy, phase, pantsColor, shoeColor) {
+        ctx.save();
+        ctx.translate(hx, hy);
+        const thighAngle = Math.sin(phase) * 0.9;
+        const kneeAngle = Math.max(0, Math.cos(phase)) * 1.1;
+
+        ctx.rotate(thighAngle);
+        ctx.strokeStyle = pantsColor;
+        ctx.lineWidth = 7.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 13);
+        ctx.stroke();
+
+        ctx.translate(0, 13);
+        ctx.rotate(kneeAngle);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 13);
+        ctx.stroke();
+
+        ctx.translate(0, 13);
+        ctx.fillStyle = shoeColor;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        roundRect(ctx, -3.5, -2.5, 14, 7, 3.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Helper: Articulated Arm & Props for Squad Runners
+      function drawRunnerArm(sx, sy, angle, sleeveColor, propType) {
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(angle);
+
+        ctx.strokeStyle = sleeveColor || '#fed7aa';
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(12, 7);
+        ctx.lineTo(20, -3);
+        ctx.stroke();
+
+        // Hand
+        ctx.fillStyle = '#fed7aa';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(20, -3, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Optional character prop in hand
+        if (propType === 'book') {
+          // Textbook held by Runner 1
+          ctx.save();
+          ctx.translate(22, -4);
+          ctx.rotate(-0.2);
+          ctx.fillStyle = '#ef4444';
+          roundRect(ctx, 0, -7, 13, 14, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(2, -5, 9, 10);
+          ctx.restore();
+        } else if (propType === 'ring_pen') {
+          // Pen + colorful 4-stone ring accent for Runner 3
+          ctx.save();
+          ctx.translate(20, -3);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-4, 2);
+          ctx.lineTo(14, -7);
+          ctx.stroke();
+
+          const stones = ['#a855f7', '#10b981', '#ef4444', '#3b82f6'];
+          stones.forEach((col, idx) => {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(-1 + idx * 2.5, 1 - idx * 1.2, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        } else if (propType === 'flashlight') {
+          // Nighttime flashlight held by Runner 2
+          ctx.save();
+          ctx.translate(20, -3);
+          ctx.fillStyle = '#475569';
+          roundRect(ctx, 0, -3, 12, 6, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(13, 0, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // Draw Panicking Cartoon Character "ВАНО" Running Ahead (or Escorted When Caught!)
+      function drawVanoCharacter(x, y) {
+        const sf = state.vanoSpeedFactor;
+        const isMobile = state.width < 640;
+        const scale = isMobile ? 0.82 : 1.05;
+
+        const hopeful = waitingForAutomatic();
+        const vault = getVaultProgress();
+        const maxVaultLift = Math.min(166, Math.max(102, y - 144));
+        const vaultLift = vault === null ? 0 : Math.sin(vault * Math.PI) * maxVaultLift;
+        const bob = state.isCaught
+          ? Math.sin(state.time * 10) * 3
+          : hopeful ? 0 : Math.abs(Math.sin(state.vanoRunCycle)) * (6 + sf * 5);
+        const forwardLean = state.isCaught ? -0.15 : hopeful ? -0.02 : (0.26 + sf * 0.24);
+
+        ctx.save();
+        ctx.translate(x, y - bob);
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(0, bob + 8, 28 - vaultLift * 0.07, 7 - vaultLift * 0.018, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Floating name above Vano during the chase
+        if (!state.isCaught && state.automaticTime === null && vault === null) {
+          ctx.save();
+          const badgeFloat = Math.sin(state.time * 9) * 3;
+          const badgeY = -108 + badgeFloat;
+
+          ctx.shadowColor = state.isCaught ? 'rgba(239, 68, 68, 0.9)' : 'rgba(250, 204, 21, 0.85)';
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = '#0f172a';
+          roundRect(ctx, -40, badgeY - 15, 80, 26, 13);
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = state.isCaught ? '#ef4444' : '#facc15';
+          ctx.lineWidth = 2.5;
+          roundRect(ctx, -40, badgeY - 15, 80, 26, 13);
+          ctx.stroke();
+
+          ctx.fillStyle = state.isCaught ? '#ef4444' : '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(-6, badgeY + 11);
+          ctx.lineTo(6, badgeY + 11);
+          ctx.lineTo(0, badgeY + 17);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = state.isCaught ? '#fca5a5' : '#facc15';
+          ctx.font = '900 15px "Fredoka", "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('ВАНО', 0, badgeY - 1.5);
+          ctx.restore();
+        }
+
+        if (vault !== null) {
+          ctx.translate(0, -vaultLift / scale - 43);
+          ctx.rotate(Math.PI * 2 * smoothstep(vault));
+          ctx.translate(0, 43);
+        }
+        ctx.rotate(forwardLean);
+
+        // 1. LEGS: Sonic cartoon leg-wheel whirl when Vano's own speed is high (and not caught)!
+        if (sf > 0.45 && !state.isCaught && vault === null) {
+          ctx.save();
+          ctx.translate(0, -14);
+          const wheelR = 20 + sf * 5;
+
+          const whirlGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, wheelR);
+          whirlGrad.addColorStop(0, 'rgba(59, 130, 246, 0.85)');
+          whirlGrad.addColorStop(0.65, 'rgba(239, 68, 68, 0.75)');
+          whirlGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = whirlGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(state.vanoRunCycle * 1.4);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+          for (let i = 0; i < 3; i++) {
+            ctx.rotate((Math.PI * 2) / 3);
+            ctx.beginPath();
+            ctx.arc(0, 0, wheelR * 0.65, 0, Math.PI * 0.85);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.ellipse(wheelR * 0.65, 0, 9, 5, 0.4, 0, Math.PI * 2);
+          ctx.ellipse(-wheelR * 0.65, 0, 9, 5, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (vault !== null) {
+          drawVanoLeg(-4, -24, 2.2, '#1e3a8a', '#ef4444');
+          drawVanoLeg(5, -24, 1.7, '#2563eb', '#f97316');
+        } else if (hopeful) {
+          drawVanoLeg(-5, -24, 0, '#1e3a8a', '#ef4444', true);
+          drawVanoLeg(5, -24, 0, '#2563eb', '#f97316', true);
+        } else {
+          drawVanoLeg(0, -24, state.vanoRunCycle, '#1e3a8a', '#ef4444');
+          drawVanoLeg(0, -24, state.vanoRunCycle + Math.PI, '#2563eb', '#f97316');
+        }
+
+        // 2. Fluttering Cape / Hoodie Tail
+        ctx.save();
+        ctx.translate(-10, -48);
+        const flutter = hopeful ? -3 : Math.sin(state.time * (25 + sf * 30)) * (6 + sf * 8);
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-24, -6 + flutter, -42 - sf * 16, 4 - flutter);
+        ctx.lineTo(-36 - sf * 14, 16 + flutter);
+        ctx.quadraticCurveTo(-18, 10, 2, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Torso
+        ctx.fillStyle = '#3b82f6';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.5;
+        roundRect(ctx, -13, -54, 26, 32, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4. Flailing Panic Arms (or hands raised in surrender when caught!)
+        if (state.isCaught) {
+          drawVanoArm(-4, -48, -2.35);
+          drawVanoArm(6, -48, -0.75);
+        } else if (vault !== null) {
+          drawVanoArm(-4, -48, 0.9);
+          drawVanoArm(6, -48, 0.55);
+        } else if (hopeful) {
+          drawVanoArm(-4, -48, 1.35);
+          drawVanoArm(6, -48, -1.35);
+        } else if (state.throwPoseTimer > 0) {
+          drawVanoArm(-4, -48, 1.15);
+          drawVanoArm(6, -48, -2.9);
+        } else if (state.coffeeBoostTimer > 0) {
+          // Pumping coffee-boost sprint arms + steaming coffee cup
+          drawVanoArm(-4, -48, 0.75);
+          drawVanoArm(6, -48, -1.25);
+          ctx.save();
+          ctx.translate(24, -52);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          roundRect(ctx, -5, -6, 10, 11, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#92400e';
+          roundRect(ctx, -6, -8, 12, 3, 1.5);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const armSwing = Math.sin(state.vanoRunCycle) * 1.1;
+          drawVanoArm(-4, -48, -armSwing - 0.6);
+          drawVanoArm(6, -48, armSwing - 1.1);
+        }
+
+        // 5. Cartoon Head with Panicked Expression
+        ctx.save();
+        ctx.translate(4, -68);
+        ctx.rotate(hopeful ? -0.22 : -0.12 + Math.sin(state.time * 30) * 0.05);
+
+        ctx.fillStyle = '#fed7aa';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(-15, -6);
+        ctx.lineTo(-24 - sf * 8, -16);
+        ctx.lineTo(-10, -16);
+        ctx.lineTo(-14 - sf * 6, -26);
+        ctx.lineTo(0, -18);
+        ctx.lineTo(8, -24);
+        ctx.lineTo(13, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(5, -3, 6.5, 0, Math.PI * 2);
+        ctx.arc(13, -3, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pupils look back in panic when chased, or forward with grin if Vano is way faster!
+        const isWinningBig = state.chaseGap > 0.78 && !state.isCaught;
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(hopeful || isWinningBig ? 7 : 2.5, hopeful ? -5 : -3, hopeful ? 3.3 : 2.2, 0, Math.PI * 2);
+        ctx.arc(hopeful || isWinningBig ? 15 : 10.5, hopeful ? -5 : -3, hopeful ? 2.9 : 2, 0, Math.PI * 2);
+        ctx.fill();
+        if (hopeful) {
+          ctx.fillStyle = '#fff6ad';
+          ctx.beginPath();
+          ctx.arc(7.7, -6.5, 1.45, 0, Math.PI * 2);
+          ctx.arc(15.7, -6.4, 1.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Dizzy swirl above head when caught
+        if (state.isCaught) {
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, -24, 14, 4.5, Math.sin(state.time * 8) * 0.25, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (isWinningBig || hopeful) {
+          // Confident big cartoon grin when Vano outruns Общий зачёт!
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(8, 6, 6, 0, Math.PI, false);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Screaming open cartoon mouth ("АААА!")
+          ctx.fillStyle = '#991b1b';
+          ctx.beginPath();
+          ctx.ellipse(8, 8, 5.5, 6.5, 0.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(8, 11, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function drawVanoArm(x, y, angle) {
+        drawRunnerArm(x, y, angle, '#3b82f6', null);
+      }
+
+      function drawVanoLeg(hx, hy, phase, pantsColor, shoeColor, standing = false) {
+        ctx.save();
+        ctx.translate(hx, hy);
+        const thighAngle = standing ? 0 : Math.sin(phase) * 0.95;
+        const kneeAngle = standing ? 0 : Math.max(0, Math.cos(phase)) * 1.15;
+
+        ctx.rotate(thighAngle);
+        ctx.strokeStyle = pantsColor;
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 14);
+        ctx.stroke();
+
+        ctx.translate(0, 14);
+        ctx.rotate(kneeAngle);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 14);
+        ctx.stroke();
+
+        ctx.translate(0, 14);
+        ctx.fillStyle = shoeColor;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, -4, -3, 16, 8, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawTossedNotes(groundY, squadX) {
+        if (!tossedNotes) return;
+
+        const { target, startX, time, flightTime, landX, sheets } = tossedNotes;
+        const scale = getSquadScale();
+        const flight = clamp01(time / flightTime);
+        const landed = time >= flightTime;
+        const groundAge = Math.max(0, time - flightTime);
+        const targetX = landed ? landX * state.width - groundAge * 78 : squadX + target.offsetX * scale;
+        const targetY = groundY + 9 + target.offsetY * scale;
+
+        for (const sheet of sheets) {
+          const x = lerp(startX * state.width - 16, targetX, flight) + sheet.spread * (0.25 + flight);
+          const y = lerp(groundY - 43, targetY, flight) - Math.sin(Math.PI * flight) * sheet.height;
+          ctx.save();
+          ctx.globalAlpha = 1 - clamp01((groundAge - 0.45) / 0.6);
+          ctx.translate(x, y);
+          ctx.rotate(landed ? sheet.spread * 0.025 : sheet.spin * flight);
+          ctx.fillStyle = sheet.isTicket ? '#fef08a' : '#ffffff';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          roundRect(ctx, -9, -6, 18, 12, 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = sheet.isTicket ? '#dc2626' : '#3b82f6';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-6, -2);
+          ctx.lineTo(6, -2);
+          ctx.moveTo(-6, 2);
+          ctx.lineTo(4, 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawSweatDrops() {
+        for (const s of sweatDrops) {
+          const alpha = 1 - s.life / s.maxLife;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function drawHyperwarpEffects(w, h) {
+        const sf = state.isCaught ? 0.1 : state.automaticTime === null ? state.maxSpeedFactor : 0.6;
+        if (sf < 0.35) return;
+
+        const intensity = Math.min(1, (sf - 0.35) / 0.65);
+
+        ctx.save();
+        ctx.globalAlpha = intensity * 0.72;
+
+        for (const wl of warpLines) {
+          const wx = ((wl.x - state.worldDistance * (1.8 + sf * 3.5) * wl.speedMult) % (w + 400) + (w + 400)) % (w + 400) - 200;
+          const wy = wl.y * h;
+          const len = wl.len * (0.7 + intensity * 1.4);
+
+          ctx.strokeStyle = wl.hue;
+          ctx.lineWidth = wl.thickness * (0.8 + intensity * 0.8);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx - len, wy);
+          ctx.stroke();
+        }
+
+        const edgeGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+        edgeGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        edgeGrad.addColorStop(1, `rgba(168, 85, 247, ${0.14 * intensity})`);
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.restore();
+      }
+
+      // Draw Full Cartoon Capture Mini-Scene When Vano is Caught at Max Zachet Speed
+      function revealCaptureCard() {
+        if (state.captureTime < 0.68 || !captureCard.hidden) return;
+        captureCard.hidden = false;
+        captureCard.animate([
+          { transform: 'translate(-50%, -28px) scale(1.16)', opacity: 0 },
+          { transform: 'translate(-50%, 3px) scale(.96)', opacity: 1, offset: 0.66 },
+          { transform: 'translate(-50%, 0) scale(1)', opacity: 1 }
+        ], { duration: 300, easing: 'ease-out' });
+      }
+
+      function drawCaptureSymbols(w, groundY) {
+        if (state.captureTime < 0.18) return;
+
+        const centerX = w * 0.5;
+        const scale = getSquadScale();
+        const symbols = ['★', '∑', '∫', '∂u/∂t', '★', 'λ', '∞', '★'];
+        ctx.save();
+        ctx.globalAlpha = clamp01((state.captureTime - 0.18) * 4);
+        for (let i = 0; i < symbols.length; i++) {
+          const angle = state.captureTime * 2.8 + i * Math.PI * 2 / symbols.length;
+          const depth = Math.sin(angle);
+          ctx.save();
+          ctx.translate(centerX + Math.cos(angle) * 115 * scale, groundY - (104 + depth * 17) * scale);
+          ctx.rotate(Math.cos(angle) * 0.3);
+          ctx.fillStyle = symbols[i] === '★' ? '#fde047' : '#bae6fd';
+          ctx.strokeStyle = '#24183c';
+          ctx.lineWidth = 3;
+          ctx.font = `900 ${Math.round((20 + depth * 3) * scale)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.strokeText(symbols[i], 0, 0);
+          ctx.fillText(symbols[i], 0, 0);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawRoadCheck(vanoX, y) {
+        const check = roadChecks.current;
+        if (!check) return;
+
+        const x = vanoX + check.offset;
+        if (x > state.width + 95 || x < -105) return;
+
+        ctx.save();
+        ctx.translate(x, y);
+        const scale = state.height < 460 ? 0.7 : state.width < 640 ? 0.79 : 1;
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = '#090d1644';
+        ctx.beginPath();
+        ctx.ellipse(0, 5, 59, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (check.type === 'coach') {
+          if (check.manul) drawManul(46, 1);
+          drawCoach();
+        } else if (check.type === 'checkpoint') {
+          drawCheckpoint();
+        } else {
+          drawPaperStacks(check.type === 'practice');
+        }
+
+        ctx.restore();
+      }
+
+      function drawCheckpoint() {
+        ctx.fillStyle = '#1e293b';
+        roundRect(ctx, -62, -10, 124, 11, 4);
+        ctx.fill();
+        ctx.fillRect(-53, -46, 8, 38);
+        ctx.fillRect(45, -46, 8, 38);
+
+        ctx.save();
+        ctx.rotate(-0.06);
+        roundRect(ctx, -64, -57, 128, 24, 5);
+        ctx.fillStyle = '#ffedd5';
+        ctx.fill();
+        ctx.clip();
+        ctx.fillStyle = '#ea580c';
+        for (let x = -76; x < 86; x += 24) {
+          ctx.beginPath();
+          ctx.moveTo(x, -59);
+          ctx.lineTo(x + 13, -59);
+          ctx.lineTo(x - 9, -32);
+          ctx.lineTo(x - 22, -32);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#8d2a19';
+        ctx.strokeStyle = '#ffcc80';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, -36, -76, 72, 34, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff7ed';
+        ctx.font = '900 21px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('КПП', 0, -58.5);
+
+        ctx.fillStyle = '#fb923c';
+        ctx.shadowColor = '#fb923c';
+        ctx.shadowBlur = 6 + 8 * Math.abs(Math.sin(state.time * 8));
+        roundRect(ctx, 43, -69, 12, 12, 4);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      function drawPaperStacks(practice) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#17203a';
+        for (let i = 0; i < 7; i++) {
+          const left = -49 + (i % 3) * 4;
+          const top = -9 - i * 6;
+          ctx.fillStyle = i % 2 ? '#fef3c7' : '#f8fafc';
+          roundRect(ctx, left, top, 96 - i * 2, 8, 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(-3, -33);
+        ctx.rotate(practice ? -0.13 : 0.09);
+        ctx.fillStyle = practice ? '#312e81' : '#7c2d12';
+        ctx.strokeStyle = practice ? '#c4b5fd' : '#fdba74';
+        roundRect(ctx, -53, -33, 106, 30, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = `900 ${practice ? 17 : 12}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(practice ? 'ПРАКИ' : 'ВЕДОМОСТИ', 0, -18, 98);
+        ctx.restore();
+
+        if (practice) {
+          ctx.fillStyle = '#fde68a';
+          ctx.fillRect(15, -40, 4, 33);
+          ctx.fillStyle = '#e9d5ff';
+          ctx.fillRect(-22, -39, 3, 32);
+        }
+      }
+
+      function drawCoach() {
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#121525';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(-11, -48);
+        ctx.lineTo(-14, -5);
+        ctx.lineTo(-22, -2);
+        ctx.moveTo(6, -48);
+        ctx.lineTo(13, -5);
+        ctx.lineTo(24, -2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#20304a';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, -21, -103, 39, 60, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        // Shirt, tie and lapels.
+        ctx.fillStyle = '#eaf2ff';
+        ctx.beginPath();
+        ctx.moveTo(-10, -102);
+        ctx.lineTo(10, -102);
+        ctx.lineTo(1, -75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#9b354c';
+        ctx.beginPath();
+        ctx.moveTo(-2, -101);
+        ctx.lineTo(4, -101);
+        ctx.lineTo(4, -84);
+        ctx.lineTo(0, -80);
+        ctx.lineTo(-3, -86);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#8b9bb9';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-13, -100);
+        ctx.lineTo(-17, -90);
+        ctx.lineTo(-6, -81);
+        ctx.moveTo(12, -100);
+        ctx.lineTo(15, -92);
+        ctx.lineTo(7, -83);
+        ctx.stroke();
+
+        // The folded arm keeps the closed laptop against his chest.
+        ctx.save();
+        ctx.translate(4, -66);
+        ctx.rotate(-0.22);
+        ctx.fillStyle = '#59687d';
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, -12, -16, 29, 34, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#d1d9e8';
+        roundRect(ctx, -1, -6, 8, 8, 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#485771';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(16, -90);
+        ctx.lineTo(23, -71);
+        ctx.lineTo(8, -56);
+        ctx.stroke();
+        ctx.fillStyle = '#edbb93';
+        roundRect(ctx, 2, -61, 11, 8, 4);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(-1, -122);
+        ctx.rotate(0.06 + Math.sin(state.time * 4) * 0.03);
+        ctx.fillStyle = '#e7ac87';
+        ctx.strokeStyle = '#201e29';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-16, 5);
+        ctx.bezierCurveTo(-24, -23, 12, -28, 16, -9);
+        ctx.lineTo(17, 0);
+        ctx.lineTo(21, 6);
+        ctx.lineTo(17, 7);
+        ctx.quadraticCurveTo(16, 23, 7, 23);
+        ctx.quadraticCurveTo(-9, 23, -16, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Short hair at the temples and a high forehead.
+        ctx.fillStyle = '#463935';
+        ctx.beginPath();
+        ctx.moveTo(-15, 8);
+        ctx.quadraticCurveTo(-25, -12, -8, -17);
+        ctx.quadraticCurveTo(0, -20, 10, -16);
+        ctx.quadraticCurveTo(-5, -17, -4, -7);
+        ctx.lineTo(0, -5);
+        ctx.lineTo(-2, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#dc9679';
+        ctx.beginPath();
+        ctx.ellipse(-7, 3, 4, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#985f50';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#493a36';
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(1, 10);
+        ctx.quadraticCurveTo(5, 16, 10, 10);
+        ctx.lineTo(17, 9);
+        ctx.quadraticCurveTo(18, 24, 8, 24);
+        ctx.quadraticCurveTo(-2, 23, -5, 14);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#151826';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -3);
+        ctx.lineTo(18, -2);
+        ctx.stroke();
+        ctx.fillStyle = '#e3edff';
+        roundRect(ctx, 5, -3, 12, 9, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#191927';
+        ctx.beginPath();
+        ctx.arc(13, 1, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#eb9d86';
+        ctx.beginPath();
+        ctx.ellipse(13, 14, 3.8, Math.sin(state.time * 18) > 0 ? 2.4 : 0.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawManul(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.strokeStyle = '#39333b';
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = '#a69180';
+        ctx.beginPath();
+        ctx.ellipse(11, -13, 19, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#76655b';
+        ctx.beginPath();
+        ctx.ellipse(24, -6, 18, 5, Math.sin(state.time * 3) * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pallas's cats have rounded, low-set ears and broad, striped cheeks.
+        ctx.fillStyle = '#90796b';
+        roundRect(ctx, -22, -31, 12, 12, 6);
+        ctx.fill();
+        ctx.stroke();
+        roundRect(ctx, 7, -31, 12, 12, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#c9b8a5';
+        ctx.beginPath();
+        ctx.moveTo(-19, -20);
+        ctx.quadraticCurveTo(-14, -33, 1, -31);
+        ctx.quadraticCurveTo(17, -30, 20, -17);
+        ctx.lineTo(24, -10);
+        ctx.lineTo(15, -11);
+        ctx.lineTo(18, -6);
+        ctx.quadraticCurveTo(0, 2, -20, -8);
+        ctx.lineTo(-17, -12);
+        ctx.lineTo(-24, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#52464a';
+        for (const cheek of [-1, 1]) {
+          ctx.save();
+          ctx.scale(cheek, 1);
+          ctx.rotate(0.18);
+          ctx.fillRect(11, -23, 7, 2.5);
+          ctx.fillRect(12, -18, 8, 2);
+          ctx.restore();
+        }
+        ctx.fillStyle = '#f6dc86';
+        for (const eye of [-11, 3]) {
+          roundRect(ctx, eye, -20, 8, 4, 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#322b34';
+        ctx.fillRect(-8, -20, 2, 4);
+        ctx.fillRect(6, -20, 2, 4);
+        roundRect(ctx, -4, -15, 7, 4, 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawRumble(vanoX, y) {
+        const check = roadChecks.current;
+        if (!check || check.rumbleAt === null) return;
+        const age = state.time - check.rumbleAt;
+        if (age >= 0.58) return;
+        ctx.save();
+        ctx.globalAlpha = 1 - age / 0.58;
+        ctx.translate(vanoX + check.offset, y - 11 - age * 45);
+        ctx.rotate(-0.18);
+        ctx.font = '900 17px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#241539';
+        ctx.strokeText('ВЖУХ!', 0, 0);
+        ctx.fillStyle = '#ede9fe';
+        ctx.fillText('ВЖУХ!', 0, 0);
+        ctx.restore();
+      }
+
+      function drawChaseSpeech(squadX, vanoX, groundY) {
+        const automatic = state.automaticTime !== null;
+        const speech = state.speech;
+        const check = roadChecks.current;
+        const coachX = check ? vanoX + check.offset : 0;
+        const coachSpeaking = !automatic && check?.line && coachX > -12 && coachX < state.width + 12;
+        if (!automatic && !coachSpeaking && (!speech || state.time >= speech.until)) return;
+
+        const hopeful = waitingForAutomatic();
+        const text = automatic ? (hopeful ? 'АВТОМАТ?!' : 'НЕТ, ОБЩИЙ ЗАЧЁТ')
+          : coachSpeaking ? check.line : speech.line;
+        const speakerX = automatic ? vanoX : coachSpeaking ? coachX : speech.speaker === 'vano' ? vanoX : squadX;
+        const inset = 9;
+        const fontSize = automatic ? (state.width < 640 ? 16 : 20) : 13;
+        const labelHeight = automatic ? 34 : 28;
+        ctx.save();
+        ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
+        const width = Math.min(state.width - inset * 2, Math.ceil(ctx.measureText(text).width) + 22);
+        const x = Math.max(inset, Math.min(state.width - width - inset, speakerX - width / 2));
+        const y = Math.max(61, groundY - (automatic ? 124 : 155) * getSquadScale() - 13);
+        const tip = Math.max(x + 13, Math.min(x + width - 13, speakerX));
+        ctx.fillStyle = automatic ? (hopeful ? '#42216a' : '#6a2133') : coachSpeaking ? '#35264e' : '#11213b';
+        ctx.strokeStyle = automatic ? (hopeful ? '#e9b9ff' : '#fda4af') : coachSpeaking ? '#e9d5ff' : '#a9dbf8';
+        ctx.lineWidth = 2;
+        roundRect(ctx, x, y, width, labelHeight, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(tip - 6, y + labelHeight - 1);
+        ctx.lineTo(tip, y + labelHeight + 7);
+        ctx.lineTo(tip + 6, y + labelHeight - 1);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x + width / 2, y + labelHeight / 2, width - 15);
+        ctx.restore();
+      }
+
+      function render() {
+        const w = state.width;
+        const h = state.height;
+        const theme = themes[state.timeOfDay] || themes.day;
+        const groundY = getGroundY();
+        const { squadX, vanoX, huddle } = getChasePositions();
+
+        ctx.save();
+
+        const shakeFactor = state.isCaught || waitingForAutomatic() ? 0 : state.maxSpeedFactor;
+        const shakePower =
+          Math.pow(Math.max(0, shakeFactor - 0.35) / 0.65, 1.8) * 9;
+
+        if (shakePower > 0.1 && state.isPlaying) {
+          const sx = (Math.random() - 0.5) * 2 * shakePower;
+          const sy = (Math.random() - 0.5) * 2 * shakePower;
+          ctx.translate(sx, sy);
+        }
+
+        drawSkyAndAtmosphere(w, h, groundY, theme);
+        drawCity(w, groundY, theme);
+        drawRoadAndTracks(w, h, groundY, theme);
+        drawRoadCheck(vanoX, groundY + 10);
+        drawParticles();
+        drawTossedNotes(groundY, squadX);
+        if (state.isCaught) {
+          drawCaptureHuddle(squadX, vanoX, groundY + 10, huddle, theme);
+        } else {
+          drawZachetSquad(squadX, groundY + 10, theme);
+          drawVanoCharacter(vanoX, groundY + 10);
+        }
+        drawSweatDrops();
+
+        if (theme.ambientOverlay !== 'rgba(255, 255, 255, 0)') {
+          ctx.fillStyle = theme.ambientOverlay;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        if (!waitingForAutomatic()) drawHyperwarpEffects(w, h);
+        if (state.isCaught) drawCaptureSymbols(w, groundY + 10);
+        else {
+          drawRumble(vanoX, groundY + 10);
+          drawChaseSpeech(squadX, vanoX, groundY);
+        }
+
+        ctx.restore();
+      }
+
+      let lastTimestamp = 0;
+      function animate(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(animate);
+      }
+
+      function startGame() {
+        resizeCanvas();
+        initWorldObjects();
+        nextQuestion();
+        updateUI();
+        requestAnimationFrame(animate);
+      }
+
+      startGame();
+    })();
+  </script>
+</body>
+</html>
